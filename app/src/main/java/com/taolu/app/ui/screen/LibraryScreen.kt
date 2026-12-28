@@ -17,18 +17,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,14 +43,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.taolu.app.util.RenameUtil
 import com.taolu.app.util.StorageManager
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun LibraryScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(LibraryTab.AUDIO) }
     var refreshTick by remember { mutableStateOf(0) }
+    var renameTarget by remember { mutableStateOf<File?>(null) }
+    val scope = rememberCoroutineScope()
 
     val files = remember(selectedTab, refreshTick) {
         val dir = when (selectedTab) {
@@ -53,6 +66,25 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         dir.listFiles { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part") }
             ?.sortedByDescending { it.lastModified() }
             .orEmpty()
+    }
+
+    if (renameTarget != null) {
+        RenameDialog(
+            file = renameTarget!!,
+            onDismiss = { renameTarget = null },
+            onConfirm = { newName ->
+                val target = renameTarget
+                renameTarget = null
+                if (target != null) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            RenameUtil.renameAndRetag(context, target, newName)
+                        }
+                        refreshTick++
+                    }
+                }
+            },
+        )
     }
 
     Column(
@@ -118,6 +150,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                         file = file,
                         onOpen = { openFile(context, file) },
                         onShare = { shareFile(context, file) },
+                        onRename = { renameTarget = file },
                         onDelete = {
                             file.delete()
                             refreshTick++
@@ -136,6 +169,7 @@ private fun FileItemRow(
     file: File,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
@@ -166,6 +200,13 @@ private fun FileItemRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            IconButton(onClick = onRename) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Renombrar",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             IconButton(onClick = onShare) {
                 Icon(
                     imageVector = Icons.Rounded.Share,
@@ -182,6 +223,50 @@ private fun FileItemRow(
             }
         }
     }
+}
+
+@Composable
+private fun RenameDialog(
+    file: File,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val baseName = file.nameWithoutExtension
+    var text by remember { mutableStateOf(baseName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Renombrar") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text("Nuevo nombre") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text("Cancelar")
+            }
+        },
+    )
 }
 
 private fun openFile(context: android.content.Context, file: File) {
