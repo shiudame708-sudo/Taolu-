@@ -3,7 +3,6 @@ package com.junkfood.seal.download
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
-import com.junkfood.seal.Downloader
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
 import com.yausername.youtubedl_android.YoutubeDL
@@ -250,7 +249,4 @@ object SequentialDownloadEngine {
         val base = context.getExternalFilesDir(null) ?: context.filesDir
         return File(base, "TaoluDownloads").apply { mkdirs() }
     }
-
-    // Referencia explícita para que el import de Downloader siga claro si lo usas como puente
-    private val unusedDownloaderRef: Downloader.Companion = Downloader
 }
