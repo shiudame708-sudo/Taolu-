@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,25 +66,33 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val files = remember(selectedTab, refreshTick, searchQuery, sortMode) {
-        val dir = when (selectedTab) {
-            LibraryTab.AUDIO -> StorageManager.getAudioDir(context)
-            LibraryTab.VIDEO -> StorageManager.getVideoDir(context)
-        }
-        val all = dir.listFiles { f ->
-            f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part")
-        }?.toList().orEmpty()
+    val files by produceState(
+        initialValue = emptyList<File>(),
+        selectedTab,
+        refreshTick,
+        searchQuery,
+        sortMode,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val dir = when (selectedTab) {
+                LibraryTab.AUDIO -> StorageManager.getAudioDir(context)
+                LibraryTab.VIDEO -> StorageManager.getVideoDir(context)
+            }
+            val all = dir.listFiles { f ->
+                f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part")
+            }?.toList().orEmpty()
 
-        val filtered = if (searchQuery.isBlank()) all
-        else all.filter { it.name.contains(searchQuery, ignoreCase = true) }
+            val filtered = if (searchQuery.isBlank()) all
+            else all.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
-        when (sortMode) {
-            LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
-            LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
-            LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified() }
-            LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified() }
-            LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.length() }
-            LibrarySort.SIZE_ASC -> filtered.sortedBy { it.length() }
+            when (sortMode) {
+                LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
+                LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
+                LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified() }
+                LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified() }
+                LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.length() }
+                LibrarySort.SIZE_ASC -> filtered.sortedBy { it.length() }
+            }
         }
     }
 
