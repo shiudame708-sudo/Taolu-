@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.content.getSystemService
 import com.google.android.material.color.DynamicColors
+import com.junkfood.seal.BuildConfig
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.DownloaderV2Impl
 import com.junkfood.seal.ui.page.download.HomePageViewModel
@@ -42,7 +43,6 @@ import com.junkfood.seal.util.SDCARD_URI
 import com.junkfood.seal.util.UpdateUtil
 import com.junkfood.seal.util.VIDEO_DIRECTORY
 import com.junkfood.seal.util.YT_DLP_VERSION
-import com.taolu.app.BuildConfig
 import com.taolu.app.util.StorageManager
 import com.tencent.mmkv.MMKV
 import com.yausername.aria2c.Aria2c
