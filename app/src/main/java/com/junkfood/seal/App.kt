@@ -1,3 +1,7 @@
+/*
+ * Forked from Seal (GPL-3.0) by junkfood02.
+ * Modified for Taolu (套路) - com.taolu.app.
+ */
 package com.junkfood.seal
 
 import android.annotation.SuppressLint
@@ -38,6 +42,8 @@ import com.junkfood.seal.util.SDCARD_URI
 import com.junkfood.seal.util.UpdateUtil
 import com.junkfood.seal.util.VIDEO_DIRECTORY
 import com.junkfood.seal.util.YT_DLP_VERSION
+import com.taolu.app.BuildConfig
+import com.taolu.app.util.StorageManager
 import com.tencent.mmkv.MMKV
 import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
@@ -100,9 +106,23 @@ class App : Application() {
             }
         }
 
-        videoDownloadDir = VIDEO_DIRECTORY.getString(getExternalDownloadDirectory().absolutePath)
+        val defaultVideoDir =
+            if (StorageManager.hasStoragePermission(this)) {
+                StorageManager.ensureDirectories(this)
+                StorageManager.getVideoDir(this).absolutePath
+            } else {
+                getExternalDownloadDirectory().absolutePath
+            }
+        videoDownloadDir = VIDEO_DIRECTORY.getString(defaultVideoDir)
 
-        audioDownloadDir = AUDIO_DIRECTORY.getString(File(videoDownloadDir, "Audio").absolutePath)
+        val defaultAudioDir =
+            if (StorageManager.hasStoragePermission(this)) {
+                StorageManager.getAudioDir(this).absolutePath
+            } else {
+                File(videoDownloadDir, "Audio").absolutePath
+            }
+        audioDownloadDir = AUDIO_DIRECTORY.getString(defaultAudioDir)
+
         if (!PreferenceUtil.containsKey(COMMAND_DIRECTORY)) {
             COMMAND_DIRECTORY.updateString(videoDownloadDir)
         }
@@ -140,7 +160,9 @@ class App : Application() {
                     isServiceRunning = true
                 }
 
-                override fun onServiceDisconnected(arg0: ComponentName) {}
+                override fun onServiceDisconnected(arg0: ComponentName) {
+                    isServiceRunning = false
+                }
             }
 
         fun startService() {
