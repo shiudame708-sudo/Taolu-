@@ -38,7 +38,7 @@ koin = "4.0.0"
 
 ktfmt = "0.20.1"
 
-newpipeExtractor = "0.24.5"
+newpipeExtractor = "9f83b385a"
 youtubePlayer = "13.1.0"
 
 [libraries]
