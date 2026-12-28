@@ -1,3 +1,7 @@
+/*
+ * Forked from Seal (GPL-3.0) by junkfood02.
+ * Modified for Taolu (套路) - com.taolu.app.
+ */
 package com.junkfood.seal
 
 import android.content.Intent
@@ -17,6 +21,9 @@ import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.matchUrlFromSharedText
 import com.junkfood.seal.util.setLanguage
+import com.taolu.app.ui.TaoluNavGraph
+import com.taolu.app.ui.component.PermissionGate
+import com.taolu.app.ui.theme.TaoluTheme
 import kotlinx.coroutines.runBlocking
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.KoinContext
@@ -38,11 +45,9 @@ class MainActivity : AppCompatActivity() {
             KoinContext {
                 val windowSizeClass = calculateWindowSizeClass(this)
                 SettingsProvider(windowWidthSizeClass = windowSizeClass.widthSizeClass) {
-                    SealTheme(
-                        darkTheme = LocalDarkTheme.current.isDarkTheme(),
-                        isHighContrastModeEnabled = LocalDarkTheme.current.isHighContrastModeEnabled,
-                    ) {
-                        AppEntry(dialogViewModel = dialogViewModel)
+                    TaoluTheme(darkTheme = LocalDarkTheme.current.isDarkTheme()) {
+                        PermissionGate(onPermissionsReady = {})
+                        TaoluNavGraph()
                     }
                 }
             }
