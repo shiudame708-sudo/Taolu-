@@ -158,6 +158,7 @@ fun SearchScreen(
             val statusText = activeJob?.let { job ->
                 val pct = (job.progress * 100).toInt().coerceIn(0, 100)
                 when (job.status) {
+                    SequentialDownloadEngine.Status.QUEUED -> "En cola: ${job.title}"
                     SequentialDownloadEngine.Status.RUNNING -> "Descargando: ${job.title} ${pct}%"
                     SequentialDownloadEngine.Status.PAUSED -> "En pausa: ${job.title} ${pct}%"
                     SequentialDownloadEngine.Status.COMPLETED -> "Listo: ${job.title}"
