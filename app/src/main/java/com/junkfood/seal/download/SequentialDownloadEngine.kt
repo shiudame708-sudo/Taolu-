@@ -1,3 +1,7 @@
+/*
+ * Forked from Seal (GPL-3.0) by junkfood02.
+ * Modified for Taolu (套路) - com.taolu.app.
+ */
 package com.junkfood.seal.download
 
 import android.content.Context
@@ -194,6 +198,11 @@ object SequentialDownloadEngine {
             addOption("--part")
             addOption("--no-mtime")
             addOption("--newline")
+            addOption("--no-check-certificate")
+            addOption(
+                "--extractor-args",
+                "youtube:player_client=android_creator,web_safari,ios",
+            )
             when (item.mode) {
                 Mode.VIDEO -> {
                     addOption("-f", "bestvideo+bestaudio/best")
