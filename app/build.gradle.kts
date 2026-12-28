@@ -155,7 +155,7 @@ android {
     }
     androidResources { generateLocaleConfig = true }
 
-    namespace = "com.taolu.app"
+    namespace = "com.junkfood.seal"
 }
 
 ktfmt { kotlinLangStyle() }
