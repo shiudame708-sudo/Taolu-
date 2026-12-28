@@ -248,7 +248,6 @@ object SequentialDownloadEngine {
             }
         }
 
-        // Snapshot de archivos antes de la descarga (para escanear solo los nuevos)
         val filesBefore = outDir.listFiles { f ->
             f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
         }?.map { it.absolutePath }?.toSet() ?: emptySet()
@@ -290,10 +289,6 @@ object SequentialDownloadEngine {
         }
     }
 
-    /**
-     * Escanea solo los archivos nuevos que aparecieron en [dir] después de la descarga.
-     * Evita reescanear toda la carpeta (que con 900+ archivos es lento).
-     */
     private fun scanNewFiles(context: Context, dir: File, before: Set<String>) {
         val files = dir.listFiles { f ->
             f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
