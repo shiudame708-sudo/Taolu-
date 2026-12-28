@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -37,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -73,6 +75,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var sortMode by remember { mutableStateOf(LibrarySort.NAME_AZ) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     // 1) Escaneo de la carpeta: solo depende de la pestaña y del refreshTick
     val allFiles by produceState(
@@ -111,6 +114,11 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.sizeMb }
             LibrarySort.SIZE_ASC -> filtered.sortedBy { it.sizeMb }
         }
+    }
+
+    // 3) Volver al inicio de la lista cuando cambia la búsqueda o el orden
+    LaunchedEffect(searchQuery, sortMode) {
+        listState.scrollToItem(0)
     }
 
     if (renameTarget != null) {
@@ -192,7 +200,6 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     )
                 },
             )
-            // Box para que el DropdownMenu se posicione relativo al botón
             Box {
                 IconButton(onClick = { sortMenuExpanded = true }) {
                     Icon(
@@ -235,6 +242,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
