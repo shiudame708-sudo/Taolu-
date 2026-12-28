@@ -5,7 +5,6 @@
 package com.taolu.app.util
 
 import android.content.Context
-import com.yausername.ffmpeg.FFmpeg
 import java.io.File
 
 object RenameUtil {
@@ -24,22 +23,27 @@ object RenameUtil {
             return null
         }
 
-        // 1) Reescribir metadatos con ffmpeg a un archivo temporal
+        val ffmpegPath = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so").absolutePath
         val tempOut = File(file.parentFile, ".taolu_retag_${System.nanoTime()}.$ext")
-        val ok = runCatching {
-            val cmd = mutableListOf(
+
+        val ffmpegOk = runCatching {
+            val cmd = listOf(
+                ffmpegPath,
                 "-y",
                 "-i", file.absolutePath,
                 "-metadata", "title=$cleanName",
                 "-codec", "copy",
                 tempOut.absolutePath,
             )
-            FFmpeg.getInstance().execute(cmd.toTypedArray(), file.absolutePath.hashCode())
-            tempOut.exists() && tempOut.length() > 0L
+            val process = ProcessBuilder(cmd)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            val exit = process.waitFor()
+            exit == 0 && tempOut.exists() && tempOut.length() > 0L
         }.getOrDefault(false)
 
-        // 2) Renombrar/reemplazar
-        return if (ok) {
+        return if (ffmpegOk) {
             runCatching {
                 if (target.exists()) target.delete()
                 if (!tempOut.renameTo(target)) {
@@ -50,7 +54,6 @@ object RenameUtil {
                 target
             }.getOrNull()
         } else {
-            // Si falla ffmpeg, al menos renombramos el archivo (sin tocar tags)
             runCatching {
                 if (tempOut.exists()) tempOut.delete()
                 if (target.exists() && target.absolutePath != file.absolutePath) return null
