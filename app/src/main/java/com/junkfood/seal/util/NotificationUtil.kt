@@ -1,5 +1,6 @@
 package com.junkfood.seal.util
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,12 +9,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
+import androidx.core.app.NotificationManagerCompat
 import com.junkfood.seal.App.Companion.context
+import com.junkfood.seal.MainActivity
 import com.junkfood.seal.NotificationActionReceiver
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_CANCEL_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_ERROR_REPORT
@@ -34,13 +39,13 @@ object NotificationUtil {
     private const val PROGRESS_INITIAL = 0
     private const val CHANNEL_ID = "download_notification"
     private const val SERVICE_CHANNEL_ID = "download_service"
+    private const val SILENT_PROGRESS_CHANNEL_ID = "taolu_download_progress"
+    private const val SILENT_STATUS_CHANNEL_ID = "taolu_download_status"
     private const val NOTIFICATION_GROUP_ID = "seal.download.notification"
     private const val DEFAULT_NOTIFICATION_ID = 100
     const val SERVICE_NOTIFICATION_ID = 123
     private lateinit var serviceNotification: Notification
 
-    //    private var builder =
-    //        NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_seal)
     private val commandNotificationBuilder =
         NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_seal)
 
@@ -61,9 +66,39 @@ object NotificationUtil {
                 description = context.getString(R.string.service_title)
                 group = NOTIFICATION_GROUP_ID
             }
+        val silentProgressChannel =
+            NotificationChannel(
+                    SILENT_PROGRESS_CHANNEL_ID,
+                    "Descargas en curso",
+                    NotificationManager.IMPORTANCE_LOW,
+                )
+                .apply {
+                    description = "Notificaciones silenciosas de progreso de descarga"
+                    group = NOTIFICATION_GROUP_ID
+                    setSound(null, null)
+                    enableVibration(false)
+                    enableLights(false)
+                    setShowBadge(false)
+                }
+        val silentStatusChannel =
+            NotificationChannel(
+                    SILENT_STATUS_CHANNEL_ID,
+                    "Estado de descargas",
+                    NotificationManager.IMPORTANCE_LOW,
+                )
+                .apply {
+                    description = "Avisos discretos de descargas completadas o fallidas"
+                    group = NOTIFICATION_GROUP_ID
+                    setSound(null, null)
+                    enableVibration(false)
+                    enableLights(false)
+                    setShowBadge(false)
+                }
         notificationManager.createNotificationChannelGroup(channelGroup)
         notificationManager.createNotificationChannel(channel)
         notificationManager.createNotificationChannel(serviceChannel)
+        notificationManager.createNotificationChannel(silentProgressChannel)
+        notificationManager.createNotificationChannel(silentStatusChannel)
     }
 
     fun notifyProgress(
@@ -121,8 +156,8 @@ object NotificationUtil {
                 .setContentText(text)
                 .setOngoing(false)
                 .setAutoCancel(true)
-        title?.let { builder.setContentTitle(title) }
-        intent?.let { builder.setContentIntent(intent) }
+        title?.let { builder.setContentTitle(it) }
+        intent?.let { builder.setContentIntent(it) }
         notificationManager.notify(notificationId, builder.build())
     }
 
@@ -131,7 +166,6 @@ object NotificationUtil {
         title: String? = null,
         text: String? = null,
     ) {
-        //        notificationManager.cancel(notificationId)
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_seal)
@@ -140,7 +174,7 @@ object NotificationUtil {
                 .setAutoCancel(true)
                 .setOngoing(false)
                 .setStyle(null)
-        title?.let { builder.setContentTitle(title) }
+        title?.let { builder.setContentTitle(it) }
 
         notificationManager.notify(notificationId, builder.build())
     }
@@ -258,5 +292,121 @@ object NotificationUtil {
     fun areNotificationsEnabled(): Boolean {
         return if (Build.VERSION.SDK_INT <= 24) true
         else notificationManager.areNotificationsEnabled()
+    }
+
+    fun updateProgress(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        progress: Int,
+        indeterminate: Boolean,
+        paused: Boolean,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            createNotificationChannel()
+        }
+        if (!NOTIFICATION.getBoolean() || !canPostNotifications(context)) return
+
+        val safeProgress = progress.coerceIn(0, PROGRESS_MAX)
+        val statusText =
+            when {
+                paused -> "En pausa ($safeProgress%)"
+                indeterminate -> "Preparando..."
+                else -> "Descargando... $safeProgress%"
+            }
+
+        val notification =
+            NotificationCompat.Builder(context, SILENT_PROGRESS_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setContentTitle(title)
+                .setContentText(statusText)
+                .setContentIntent(createMainActivityPendingIntent(context))
+                .setProgress(PROGRESS_MAX, safeProgress, indeterminate && !paused)
+                .setOngoing(!paused)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .build()
+
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+
+    fun notifyCompletedSilently(context: Context, notificationId: Int, title: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            createNotificationChannel()
+        }
+        if (!NOTIFICATION.getBoolean() || !canPostNotifications(context)) return
+
+        val notification =
+            NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setContentTitle("Descarga completada")
+                .setContentText(title)
+                .setContentIntent(createMainActivityPendingIntent(context))
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build()
+
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+
+    fun notifyFailedSilently(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        reason: String,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            createNotificationChannel()
+        }
+        if (!NOTIFICATION.getBoolean() || !canPostNotifications(context)) return
+
+        val cleanReason = reason.trim().take(160).ifEmpty { "Error desconocido" }
+        val notification =
+            NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setContentTitle("Error al descargar")
+                .setContentText("$title — $cleanReason")
+                .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$cleanReason"))
+                .setContentIntent(createMainActivityPendingIntent(context))
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .build()
+
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+
+    private fun createMainActivityPendingIntent(context: Context): PendingIntent {
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        val flags =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+        return PendingIntent.getActivity(context, 0, intent, flags)
+    }
+
+    private fun canPostNotifications(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 }
