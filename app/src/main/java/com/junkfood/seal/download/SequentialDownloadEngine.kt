@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
 import com.taolu.app.potoken.PoTokenProviderImpl
+import com.taolu.app.util.StorageManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -71,7 +72,7 @@ object SequentialDownloadEngine {
         url: String,
         mode: Mode,
         title: String = url,
-        outputDir: File = defaultDir(context),
+        outputDir: File = defaultDir(context, mode),
         serviceClass: Class<*>? = null,
     ): JobItem {
         val appContext = context.applicationContext
@@ -110,37 +111,42 @@ object SequentialDownloadEngine {
 
     fun resumePartialFiles(
         context: Context,
-        outputDir: File = defaultDir(context),
+        outputDir: File? = null,
         serviceClass: Class<*>? = null,
     ): Int {
-        val parts = outputDir.listFiles { f -> f.isFile && f.name.endsWith(".part", true) }
-            ?.sortedBy { it.lastModified() }
-            .orEmpty()
-        if (parts.isEmpty()) return 0
-
+        val dirs = outputDir?.let { listOf(it) } ?: listOf(
+            StorageManager.getAudioDir(context),
+            StorageManager.getVideoDir(context),
+        )
         var added = 0
-        for (part in parts) {
-            val url = findSidecarUrl(part) ?: continue
-            val exists = queue.any { it.url == url } || _activeJob.value?.url == url
-            if (exists) continue
-
-            val mode = if (part.name.contains(".opus", true)) Mode.AUDIO_OPUS else Mode.VIDEO
-            queue.add(
-                JobItem(
-                    id = "resume_${part.name.hashCode()}",
-                    url = url,
-                    mode = mode,
-                    title = part.name.removeSuffix(".part"),
-                    outputDirPath = outputDir.absolutePath,
-                ),
-            )
-            added++
+        for (dir in dirs) {
+            val parts = dir.listFiles { f -> f.isFile && f.name.endsWith(".part", true) }
+                ?.sortedBy { it.lastModified() }
+                .orEmpty()
+            for (part in parts) {
+                val url = findSidecarUrl(part) ?: continue
+                val exists = queue.any { it.url == url } || _activeJob.value?.url == url
+                if (exists) continue
+                val mode = if (part.name.contains(".opus", true)) Mode.AUDIO_OPUS else Mode.VIDEO
+                queue.add(
+                    JobItem(
+                        id = "resume_${part.name.hashCode()}",
+                        url = url,
+                        mode = mode,
+                        title = part.name.removeSuffix(".part"),
+                        outputDirPath = dir.absolutePath,
+                    ),
+                )
+                added++
+            }
         }
-
         if (added > 0) {
             syncQueue()
             serviceClass?.let {
-                ContextCompat.startForegroundService(context.applicationContext, Intent(context.applicationContext, it))
+                ContextCompat.startForegroundService(
+                    context.applicationContext,
+                    Intent(context.applicationContext, it),
+                )
             }
             startIfNeeded(context.applicationContext, serviceClass)
         }
@@ -195,7 +201,14 @@ object SequentialDownloadEngine {
         val current = item.copy(status = Status.RUNNING, error = null)
         _activeJob.value = current
 
-        NotificationUtil.updateProgress(context, notifId, item.title, 0, indeterminate = true, paused = false)
+        NotificationUtil.updateProgress(
+            context,
+            notifId,
+            item.title,
+            0,
+            indeterminate = true,
+            paused = false,
+        )
 
         val videoId = extractYouTubeVideoId(item.url)
         val poTokenResult = if (videoId != null) {
@@ -223,6 +236,7 @@ object SequentialDownloadEngine {
                     addOption("-f", "bestvideo+bestaudio/best")
                     addOption("--merge-output-format", "mp4")
                 }
+
                 Mode.AUDIO_OPUS -> {
                     addOption("-f", "bestaudio[acodec=opus]/bestaudio")
                     addOption("--remux-video", "opus")
@@ -233,8 +247,16 @@ object SequentialDownloadEngine {
         try {
             val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
                 val pct = progress.coerceIn(0f, 100f)
-                _activeJob.value = _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
-                NotificationUtil.updateProgress(context, notifId, item.title, pct.toInt(), pct <= 0f, paused = false)
+                _activeJob.value =
+                    _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
+                NotificationUtil.updateProgress(
+                    context,
+                    notifId,
+                    item.title,
+                    pct.toInt(),
+                    pct <= 0f,
+                    paused = false,
+                )
                 if (!line.isNullOrBlank()) DownloadProgressTracker.onProgressLine(line)
             }
             if (res.exitCode == 0) {
@@ -260,17 +282,24 @@ object SequentialDownloadEngine {
 
     private fun findSidecarUrl(part: File): String? {
         val dir = part.parentFile ?: return null
-        return dir.listFiles { f -> f.isFile && f.name.startsWith(".taolu_") && f.name.endsWith(".url") }
+        return dir.listFiles { f ->
+            f.isFile && f.name.startsWith(".taolu_") && f.name.endsWith(".url")
+        }
             ?.minByOrNull { kotlin.math.abs(it.lastModified() - part.lastModified()) }
-            ?.readText()?.trim()?.takeIf { it.startsWith("http") }
+            ?.readText()
+            ?.trim()
+            ?.takeIf { it.startsWith("http") }
     }
 
     private fun syncQueue() {
         _pendingJobs.value = queue.toList()
     }
 
-    private fun defaultDir(context: Context): File {
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        return File(base, "TaoluDownloads").apply { mkdirs() }
+    private fun defaultDir(context: Context, mode: Mode): File {
+        return if (mode == Mode.AUDIO_OPUS) {
+            StorageManager.getAudioDir(context).apply { mkdirs() }
+        } else {
+            StorageManager.getVideoDir(context).apply { mkdirs() }
+        }
     }
 }
