@@ -188,7 +188,6 @@ dependencies {
 
     implementation(libs.bundles.youtubedlAndroid)
 
-    implementation(libs.newpipe.extractor)
     implementation(libs.youtube.player.core)
     implementation(libs.youtube.player.custom.ui)
 
