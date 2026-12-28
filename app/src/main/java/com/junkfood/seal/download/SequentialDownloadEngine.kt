@@ -6,6 +6,7 @@ package com.junkfood.seal.download
 
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
@@ -233,7 +234,10 @@ object SequentialDownloadEngine {
             }
             when (item.mode) {
                 Mode.VIDEO -> {
-                    addOption("-f", "bestvideo+bestaudio/best")
+                    addOption(
+                        "-f",
+                        "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best"
+                    )
                     addOption("--merge-output-format", "mp4")
                 }
 
@@ -261,6 +265,7 @@ object SequentialDownloadEngine {
             }
             if (res.exitCode == 0) {
                 if (sidecar.exists()) sidecar.delete()
+                scanOutputDir(context, outDir)
                 NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
                 _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
             } else {
@@ -277,6 +282,15 @@ object SequentialDownloadEngine {
                 NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
                 _activeJob.value = current.copy(status = Status.FAILED, error = msg)
             }
+        }
+    }
+
+    private fun scanOutputDir(context: Context, dir: File) {
+        val files = dir.listFiles { f ->
+            f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
+        }?.map { it.absolutePath } ?: return
+        if (files.isNotEmpty()) {
+            MediaScannerConnection.scanFile(context, files.toTypedArray(), null, null)
         }
     }
 
