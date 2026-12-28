@@ -17,6 +17,7 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.content.getSystemService
 import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.BuildConfig
@@ -37,11 +38,16 @@ import com.junkfood.seal.util.FileUtil.getExternalDownloadDirectory
 import com.junkfood.seal.util.FileUtil.getExternalPrivateDownloadDirectory
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.getLong
 import com.junkfood.seal.util.PreferenceUtil.getString
 import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.SDCARD_URI
 import com.junkfood.seal.util.UpdateUtil
 import com.junkfood.seal.util.VIDEO_DIRECTORY
+import com.junkfood.seal.util.YT_DLP_AUTO_UPDATE
+import com.junkfood.seal.util.YT_DLP_UPDATE_INTERVAL
+import com.junkfood.seal.util.YT_DLP_UPDATE_TIME
 import com.junkfood.seal.util.YT_DLP_VERSION
 import com.taolu.app.util.StorageManager
 import com.tencent.mmkv.MMKV
@@ -103,6 +109,24 @@ class App : Application() {
                 UpdateUtil.deleteOutdatedApk()
             } catch (th: Throwable) {
                 withContext(Dispatchers.Main) { startCrashReportActivity(th) }
+            }
+        }
+
+        applicationScope.launch((Dispatchers.IO)) {
+            try {
+                val autoUpdateEnabled = YT_DLP_AUTO_UPDATE.getBoolean()
+                val lastUpdate = YT_DLP_UPDATE_TIME.getLong()
+                val interval = YT_DLP_UPDATE_INTERVAL.getLong()
+                val now = System.currentTimeMillis()
+                if (autoUpdateEnabled && (lastUpdate == 0L || now - lastUpdate >= interval)) {
+                    Log.d("Taolu", "Updating yt-dlp (auto update)")
+                    val status = UpdateUtil.updateYtDlp()
+                    Log.d("Taolu", "yt-dlp update status: $status")
+                } else {
+                    Log.d("Taolu", "yt-dlp auto update skipped (enabled=$autoUpdateEnabled, last=$lastUpdate, interval=$interval)")
+                }
+            } catch (th: Throwable) {
+                Log.e("Taolu", "yt-dlp update failed", th)
             }
         }
 
