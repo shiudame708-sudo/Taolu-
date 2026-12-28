@@ -38,7 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.taolu.app.R
+import com.junkfood.seal.R
 
 sealed class TaoluRoute(val route: String, val icon: ImageVector, val labelRes: Int) {
     data object Home : TaoluRoute("home", Icons.Rounded.Home, R.string.nav_home)
