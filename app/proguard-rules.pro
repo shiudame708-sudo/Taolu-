@@ -66,3 +66,10 @@
 #-keepnames class <1>$$serializer { # -keepnames suffices; class is kept when serializer() is kept.
 #    static <1>$$serializer INSTANCE;
 #}
+
+# Taolu: keep PO Token package and JavascriptInterface methods
+# (called from JavaScript inside the WebView, not from Kotlin)
+-keep class com.taolu.app.potoken.** { *; }
+-keepclassmembers class com.taolu.app.potoken.** {
+    @android.webkit.JavascriptInterface <methods>;
+}
