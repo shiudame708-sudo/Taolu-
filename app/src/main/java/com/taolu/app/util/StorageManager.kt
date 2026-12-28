@@ -11,36 +11,52 @@ import java.io.File
 
 object StorageManager {
     private const val PREFS_NAME = "taolu_storage_prefs"
-    private const val KEY_CUSTOM_ROOT = "custom_root_path"
+    private const val KEY_CUSTOM_AUDIO = "custom_audio_dir"
+    private const val KEY_CUSTOM_VIDEO = "custom_video_dir"
 
     val defaultRootDir: File
         get() = File(Environment.getExternalStorageDirectory(), "Taolu")
 
-    fun getRootDir(context: Context): File {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val customPath = prefs.getString(KEY_CUSTOM_ROOT, null)
-        return if (!customPath.isNullOrBlank()) File(customPath) else defaultRootDir
+    private fun getPrefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getRootDir(context: Context): File = defaultRootDir
+
+    fun getDefaultAudioDir(context: Context): File = File(defaultRootDir, "Audio")
+
+    fun getDefaultVideoDir(context: Context): File = File(defaultRootDir, "Video")
+
+    fun getAudioDir(context: Context): File {
+        val custom = getPrefs(context).getString(KEY_CUSTOM_AUDIO, null)
+        return if (!custom.isNullOrBlank()) File(custom) else getDefaultAudioDir(context)
     }
 
-    fun setCustomRootPath(context: Context, path: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_CUSTOM_ROOT, path)
-            .apply()
+    fun getVideoDir(context: Context): File {
+        val custom = getPrefs(context).getString(KEY_CUSTOM_VIDEO, null)
+        return if (!custom.isNullOrBlank()) File(custom) else getDefaultVideoDir(context)
+    }
+
+    fun setCustomAudioDir(context: Context, path: String?) {
+        getPrefs(context).edit().apply {
+            if (path.isNullOrBlank()) remove(KEY_CUSTOM_AUDIO) else putString(KEY_CUSTOM_AUDIO, path)
+        }.apply()
         ensureDirectories(context)
     }
 
-    fun getVideoDir(context: Context): File = File(getRootDir(context), "Video")
-
-    fun getAudioDir(context: Context): File = File(getRootDir(context), "Audio")
+    fun setCustomVideoDir(context: Context, path: String?) {
+        getPrefs(context).edit().apply {
+            if (path.isNullOrBlank()) remove(KEY_CUSTOM_VIDEO) else putString(KEY_CUSTOM_VIDEO, path)
+        }.apply()
+        ensureDirectories(context)
+    }
 
     fun ensureDirectories(context: Context): Boolean {
-        val root = getRootDir(context)
-        val video = getVideoDir(context)
         val audio = getAudioDir(context)
+        val video = getVideoDir(context)
+        val root = defaultRootDir
         return (root.exists() || root.mkdirs()) &&
-            (video.exists() || video.mkdirs()) &&
-            (audio.exists() || audio.mkdirs())
+            (audio.exists() || audio.mkdirs()) &&
+            (video.exists() || video.mkdirs())
     }
 
     fun hasStoragePermission(context: Context): Boolean {
