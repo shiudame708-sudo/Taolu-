@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Process
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
 import com.yausername.youtubedl_android.YoutubeDL
@@ -242,7 +243,7 @@ object Downloader {
                     paused = false,
                 )
                 if (!line.isNullOrBlank()) {
-                    DownloadUtil.onProgressLine(line)
+                    DownloadProgressTracker.onProgressLine(line)
                 }
             }
 
