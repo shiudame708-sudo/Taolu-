@@ -33,15 +33,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.junkfood.seal.R
+import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.taolu.app.ui.screen.SearchScreen
 
-sealed class TaoluRoute(val route: String, val icon: ImageVector, val labelRes: Int) {
+sealed class TaoluRoute(
+    val route: String,
+    val icon: ImageVector,
+    val labelRes: Int,
+) {
     data object Home : TaoluRoute("home", Icons.Rounded.Home, R.string.nav_home)
     data object Search : TaoluRoute("search", Icons.Rounded.Search, R.string.nav_search)
     data object Library : TaoluRoute("library", Icons.Rounded.VideoLibrary, R.string.nav_library)
@@ -60,17 +66,19 @@ private val bottomNavItems = listOf(
 @Composable
 fun TaoluNavGraph() {
     val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    val isQueueScreen = currentDestination?.route == TaoluRoute.Queue.route
+    val downloadViewModel: SequentialDownloadViewModel = viewModel()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: TaoluRoute.Home.route
+    val isQueueScreen = currentRoute == TaoluRoute.Queue.route
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = if (isQueueScreen) stringResource(R.string.action_queue)
-                        else stringResource(R.string.app_name),
+                        text = stringResource(
+                            if (isQueueScreen) R.string.action_queue else R.string.app_name,
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -84,7 +92,6 @@ fun TaoluNavGraph() {
                                 }
                             }
                         },
-                        modifier = Modifier.padding(end = 8.dp),
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         Icon(
@@ -102,23 +109,15 @@ fun TaoluNavGraph() {
         bottomBar = {
             if (!isQueueScreen) {
                 NavigationBar(
-                    modifier = Modifier.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                    modifier = Modifier.clip(
+                        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    ),
                     containerColor = MaterialTheme.colorScheme.surface,
                 ) {
                     bottomNavItems.forEach { item ->
-                        val selected =
-                            currentDestination?.hierarchy?.any { it.route == item.route } == true
+                        val selected = currentRoute == item.route
                         NavigationBarItem(
-                            icon = { Icon(item.icon, contentDescription = null) },
-                            label = { Text(stringResource(item.labelRes)) },
                             selected = selected,
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.secondary,
-                                selectedTextColor = MaterialTheme.colorScheme.secondary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
                             onClick = {
                                 navController.navigate(item.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -128,6 +127,22 @@ fun TaoluNavGraph() {
                                     restoreState = true
                                 }
                             },
+                            icon = {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = stringResource(item.labelRes),
+                                )
+                            },
+                            label = {
+                                Text(text = stringResource(item.labelRes))
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.secondary,
+                                selectedTextColor = MaterialTheme.colorScheme.secondary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
@@ -140,7 +155,9 @@ fun TaoluNavGraph() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(TaoluRoute.Home.route) { PlaceholderScreen("Home") }
-            composable(TaoluRoute.Search.route) { PlaceholderScreen("Search") }
+            composable(TaoluRoute.Search.route) {
+                SearchScreen(viewModel = downloadViewModel)
+            }
             composable(TaoluRoute.Library.route) { PlaceholderScreen("Library") }
             composable(TaoluRoute.Settings.route) { PlaceholderScreen("Settings") }
             composable(TaoluRoute.Queue.route) { PlaceholderScreen("Queue / Downloads") }
@@ -150,11 +167,15 @@ fun TaoluNavGraph() {
 
 @Composable
 private fun PlaceholderScreen(name: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
             text = name,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }
