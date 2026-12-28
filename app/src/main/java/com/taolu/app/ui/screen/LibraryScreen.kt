@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class FileItem(
+    val path: String,
+    val name: String,
+    val sizeMb: Long,
+    val lastModified: Long,
+)
+
 @Composable
 fun LibraryScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -66,33 +74,42 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val files by produceState(
-        initialValue = emptyList<File>(),
+    // 1) Escaneo de la carpeta: solo depende de la pestaña y del refreshTick
+    val allFiles by produceState(
+        initialValue = emptyList<FileItem>(),
         selectedTab,
         refreshTick,
-        searchQuery,
-        sortMode,
     ) {
         value = withContext(Dispatchers.IO) {
             val dir = when (selectedTab) {
                 LibraryTab.AUDIO -> StorageManager.getAudioDir(context)
                 LibraryTab.VIDEO -> StorageManager.getVideoDir(context)
             }
-            val all = dir.listFiles { f ->
+            dir.listFiles { f ->
                 f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part")
-            }?.toList().orEmpty()
+            }?.map { f ->
+                FileItem(
+                    path = f.absolutePath,
+                    name = f.name,
+                    sizeMb = f.length() / (1024 * 1024),
+                    lastModified = f.lastModified(),
+                )
+            }.orEmpty()
+        }
+    }
 
-            val filtered = if (searchQuery.isBlank()) all
-            else all.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    // 2) Filtrado y ordenado en memoria (rápido, sin I/O), dependiente de búsqueda y orden
+    val files = remember(allFiles, searchQuery, sortMode) {
+        val filtered = if (searchQuery.isBlank()) allFiles
+        else allFiles.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
-            when (sortMode) {
-                LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
-                LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
-                LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified() }
-                LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified() }
-                LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.length() }
-                LibrarySort.SIZE_ASC -> filtered.sortedBy { it.length() }
-            }
+        when (sortMode) {
+            LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
+            LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
+            LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified }
+            LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified }
+            LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.sizeMb }
+            LibrarySort.SIZE_ASC -> filtered.sortedBy { it.sizeMb }
         }
     }
 
@@ -175,25 +192,28 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     )
                 },
             )
-            IconButton(onClick = { sortMenuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.Sort,
-                    contentDescription = "Ordenar",
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            DropdownMenu(
-                expanded = sortMenuExpanded,
-                onDismissRequest = { sortMenuExpanded = false },
-            ) {
-                LibrarySort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        onClick = {
-                            sortMode = option
-                            sortMenuExpanded = false
-                        },
+            // Box para que el DropdownMenu se posicione relativo al botón
+            Box {
+                IconButton(onClick = { sortMenuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Sort,
+                        contentDescription = "Ordenar",
+                        tint = MaterialTheme.colorScheme.secondary,
                     )
+                }
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false },
+                ) {
+                    LibrarySort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = {
+                                sortMode = option
+                                sortMenuExpanded = false
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -218,14 +238,18 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(files, key = { it.absolutePath }) { file ->
+                items(
+                    items = files,
+                    key = { it.path },
+                    contentType = { "file" },
+                ) { item ->
                     FileItemRow(
-                        file = file,
-                        onOpen = { openFile(context, file) },
-                        onShare = { shareFile(context, file) },
-                        onRename = { renameTarget = file },
+                        item = item,
+                        onOpen = { openFile(context, File(item.path)) },
+                        onShare = { shareFile(context, File(item.path)) },
+                        onRename = { renameTarget = File(item.path) },
                         onDelete = {
-                            file.delete()
+                            File(item.path).delete()
                             refreshTick++
                         },
                     )
@@ -248,7 +272,7 @@ private enum class LibrarySort(val label: String) {
 
 @Composable
 private fun FileItemRow(
-    file: File,
+    item: FileItem,
     onOpen: () -> Unit,
     onShare: () -> Unit,
     onRename: () -> Unit,
@@ -270,14 +294,14 @@ private fun FileItemRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = file.name,
+                    text = item.name,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${file.length() / (1024 * 1024)} MB",
+                    text = "${item.sizeMb} MB",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
