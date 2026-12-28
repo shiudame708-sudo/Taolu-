@@ -76,7 +76,6 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    // 1) Escaneo de la carpeta. Inicialmente null = "cargando" (no lo mismo que "vacío")
     val allFiles by produceState<List<FileItem>?>(
         initialValue = null,
         selectedTab,
@@ -100,7 +99,6 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // 2) Filtrado y ordenado en memoria (rápido, sin I/O), dependiente de búsqueda y orden
     val files = remember(allFiles, searchQuery, sortMode) {
         val source = allFiles ?: return@remember emptyList()
         val filtered = if (searchQuery.isBlank()) source
@@ -153,7 +151,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         ) {
             FilterChip(
                 selected = selectedTab == LibraryTab.AUDIO,
-                onClick = { selectedTab = LibraryTab.AUDIO },
+                onClick = {
+                    selectedTab = LibraryTab.AUDIO
+                    listState.requestScrollToItem(0)
+                },
                 label = { Text("Audio", style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
@@ -164,7 +165,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             )
             FilterChip(
                 selected = selectedTab == LibraryTab.VIDEO,
-                onClick = { selectedTab = LibraryTab.VIDEO },
+                onClick = {
+                    selectedTab = LibraryTab.VIDEO
+                    listState.requestScrollToItem(0)
+                },
                 label = { Text("Video", style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
@@ -184,7 +188,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 value = searchQuery,
                 onValueChange = { newValue ->
                     searchQuery = newValue
-                    scope.launch { listState.requestScrollToItem(0) }
+                    listState.requestScrollToItem(0)
                 },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("Buscar por nombre") },
@@ -216,7 +220,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                             onClick = {
                                 sortMode = option
                                 sortMenuExpanded = false
-                                scope.launch { listState.requestScrollToItem(0) }
+                                listState.requestScrollToItem(0)
                             },
                         )
                     }
@@ -226,7 +230,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 
         when {
             allFiles == null -> {
-                // Cargando: no mostrar mensaje de "vacío" todavía
+                // Cargando
             }
             files.isEmpty() -> {
                 Surface(
