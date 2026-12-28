@@ -42,6 +42,7 @@ import androidx.navigation.compose.rememberNavController
 import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.taolu.app.ui.screen.SearchScreen
+import com.taolu.app.ui.screen.SettingsScreen
 
 sealed class TaoluRoute(
     val route: String,
@@ -159,7 +160,7 @@ fun TaoluNavGraph() {
                 SearchScreen(viewModel = downloadViewModel)
             }
             composable(TaoluRoute.Library.route) { PlaceholderScreen("Library") }
-            composable(TaoluRoute.Settings.route) { PlaceholderScreen("Settings") }
+            composable(TaoluRoute.Settings.route) { SettingsScreen() }
             composable(TaoluRoute.Queue.route) { PlaceholderScreen("Queue / Downloads") }
         }
     }
