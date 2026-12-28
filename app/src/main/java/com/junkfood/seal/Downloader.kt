@@ -1,374 +1,573 @@
 package com.junkfood.seal
 
-import android.app.ActivityManager
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.os.Process
-import androidx.core.content.ContextCompat
+import android.app.PendingIntent
+import android.util.Log
+import androidx.annotation.CheckResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import com.junkfood.seal.App.Companion.applicationScope
+import com.junkfood.seal.App.Companion.context
+import com.junkfood.seal.App.Companion.startService
+import com.junkfood.seal.App.Companion.stopService
+import com.junkfood.seal.database.objects.CommandTemplate
+import com.junkfood.seal.util.COMMAND_DIRECTORY
 import com.junkfood.seal.util.DownloadUtil
-import com.junkfood.seal.util.DownloadProgressTracker
+import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
-import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PlaylistEntry
+import com.junkfood.seal.util.PlaylistResult
+import com.junkfood.seal.util.PreferenceUtil.getString
+import com.junkfood.seal.util.ToastUtil
+import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.toHttpsUrl
 import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
-import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.CoroutineScope
+import java.util.concurrent.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
+/** Singleton Downloader for state holder & perform downloads, used by `Activity` & `Service` */
 object Downloader {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val queueMutex = Mutex()
-    private val pendingQueue = ConcurrentLinkedQueue<DownloadTask>()
-    private val activeTaskState = MutableStateFlow<DownloadTask?>(null)
-    private val queueState = MutableStateFlow<List<DownloadTask>>(emptyList())
-    private val isRunnerActive = AtomicBoolean(false)
-    private var runnerJob: Job? = null
+    private const val TAG = "Downloader"
 
-    val activeTask: StateFlow<DownloadTask?> = activeTaskState.asStateFlow()
-    val queue: StateFlow<List<DownloadTask>> = queueState.asStateFlow()
+    sealed class State {
+        data class DownloadingPlaylist(val currentItem: Int = 0, val itemCount: Int = 0) : State()
 
-    enum class MediaMode {
-        VIDEO,
-        AUDIO_OPUS,
+        data object DownloadingVideo : State()
+
+        data object FetchingInfo : State()
+
+        data object Idle : State()
+
+        data object Updating : State()
     }
 
-    enum class TaskStatus {
-        QUEUED,
-        RUNNING,
-        PAUSED,
-        COMPLETED,
-        FAILED,
-        CANCELLED,
+    sealed class ErrorState(open val url: String = "", open val report: String = "") {
+        data class DownloadError(override val url: String, override val report: String) :
+            ErrorState(url = url, report = report)
+
+        data class FetchInfoError(override val url: String, override val report: String) :
+            ErrorState(url = url, report = report)
+
+        data object None : ErrorState()
+
+        val title: String
+            @Composable
+            get() =
+                when (this) {
+                    is DownloadError -> stringResource(id = R.string.download_error_msg)
+                    is FetchInfoError -> stringResource(id = R.string.fetch_info_error_msg)
+                    None -> ""
+                }
     }
 
-    data class DownloadTask(
-        val id: String,
+    data class CustomCommandTask(
+        val template: CommandTemplate,
         val url: String,
-        val mode: MediaMode,
-        val title: String = url,
-        val outputDirPath: String,
-        val status: TaskStatus = TaskStatus.QUEUED,
+        val output: String,
+        val state: State,
+        val currentLine: String,
+    ) {
+        fun toKey() = makeKey(url, template.name)
+
+        sealed class State {
+            data class Error(val errorReport: String) : State()
+
+            object Completed : State()
+
+            object Canceled : State()
+
+            data class Running(val progress: Float) : State()
+        }
+
+        override fun hashCode(): Int {
+            return (this.url + this.template.name + this.template.template).hashCode()
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as CustomCommandTask
+
+            if (template != other.template) return false
+            if (url != other.url) return false
+            if (output != other.output) return false
+            if (state != other.state) return false
+            if (currentLine != other.currentLine) return false
+
+            return true
+        }
+
+        fun onCopyLog(clipboardManager: ClipboardManager) {
+            clipboardManager.setText(AnnotatedString(output))
+        }
+
+        fun onRestart() {
+            applicationScope.launch(Dispatchers.IO) {
+                DownloadUtil.executeCommandInBackground(url, template)
+            }
+        }
+
+        fun onCopyError(clipboardManager: ClipboardManager) {
+            clipboardManager.setText(AnnotatedString(currentLine))
+            ToastUtil.makeToast(R.string.error_copied)
+        }
+
+        fun onCancel() {
+            toKey().run {
+                YoutubeDL.destroyProcessById(this)
+                onProcessCanceled(this)
+            }
+        }
+    }
+
+    data class DownloadTaskItem(
+        val webpageUrl: String = "",
+        val title: String = "",
+        val uploader: String = "",
+        val duration: Int = 0,
+        val fileSizeApprox: Double = .0,
         val progress: Float = 0f,
-        val etaSeconds: Long = -1L,
-        val errorMessage: String? = null,
+        val progressText: String = "",
+        val thumbnailUrl: String = "",
+        val taskId: String = "",
+        val playlistIndex: Int = 0,
     )
 
-    fun enqueue(
-        context: Context,
-        url: String,
-        mode: MediaMode,
-        title: String = url,
-        outputDir: File = defaultOutputDir(context),
-    ): DownloadTask {
-        val appContext = context.applicationContext
-        outputDir.mkdirs()
+    private var currentJob: Job? = null
+    private var downloadResultTemp: Result<List<String>> = Result.failure(Exception())
 
-        val task = DownloadTask(
-            id = "${System.nanoTime()}_${url.hashCode()}",
-            url = url.trim(),
-            mode = mode,
-            title = title,
-            outputDirPath = outputDir.absolutePath,
-            status = TaskStatus.QUEUED,
-        )
+    private val mutableDownloaderState: MutableStateFlow<State> = MutableStateFlow(State.Idle)
+    private val mutableTaskState = MutableStateFlow(DownloadTaskItem())
+    private val mutablePlaylistResult = MutableStateFlow(PlaylistResult())
+    private val mutableErrorState: MutableStateFlow<ErrorState> = MutableStateFlow(ErrorState.None)
+    private val mutableProcessCount = MutableStateFlow(0)
+    private val mutableQuickDownloadCount = MutableStateFlow(0)
 
-        pendingQueue.add(task)
-        publishQueueSnapshot()
-        ensureForegroundServiceStarted(appContext)
-        startSequentialRunnerIfNeeded(appContext)
-        return task
+    val mutableTaskList = mutableStateMapOf<String, CustomCommandTask>()
+
+    val taskState = mutableTaskState.asStateFlow()
+    val downloaderState = mutableDownloaderState.asStateFlow()
+    val playlistResult = mutablePlaylistResult.asStateFlow()
+    val errorState = mutableErrorState.asStateFlow()
+    val processCount = mutableProcessCount.asStateFlow()
+
+    init {
+        applicationScope.launch {
+            downloaderState
+                .combine(processCount) { state, cnt ->
+                    if (cnt > 0) true
+                    else
+                        when (state) {
+                            is State.Idle -> false
+                            else -> true
+                        }
+                }
+                .combine(mutableQuickDownloadCount) { isRunning, cnt ->
+                    if (!isRunning) cnt > 0 else true
+                }
+                .collect { if (it) startService() else stopService() }
+        }
     }
 
-    fun resumeInterruptedDownloads(
-        context: Context,
-        outputDir: File = defaultOutputDir(context),
-    ): Int {
-        val appContext = context.applicationContext
-        val partFiles = findPartialFiles(outputDir)
-        if (partFiles.isEmpty()) return 0
+    fun isDownloaderAvailable(): Boolean {
+        return downloaderState.value is State.Idle
+    }
 
-        var restored = 0
-        partFiles.forEach { partFile ->
-            val inferredUrl = readSidecarUrl(partFile) ?: return@forEach
-            val mode = if (partFile.name.contains(".opus", ignoreCase = true) ||
-                partFile.name.contains(".m4a", ignoreCase = true) ||
-                partFile.name.contains(".webm", ignoreCase = true) &&
-                !partFile.name.contains(".f", ignoreCase = true)
-            ) {
-                MediaMode.AUDIO_OPUS
-            } else {
-                MediaMode.VIDEO
-            }
+    fun makeKey(url: String, templateName: String): String = "${templateName}_$url"
 
-            val task = DownloadTask(
-                id = "resume_${partFile.name.hashCode()}",
-                url = inferredUrl,
-                mode = mode,
-                title = partFile.name.removeSuffix(".part"),
-                outputDirPath = outputDir.absolutePath,
-                status = TaskStatus.QUEUED,
-                errorMessage = null,
+    fun onTaskStarted(template: CommandTemplate, url: String) =
+        CustomCommandTask(
+                template = template,
+                url = url,
+                output = "",
+                state = CustomCommandTask.State.Running(0f),
+                currentLine = "",
             )
+            .run { mutableTaskList.put(this.toKey(), this) }
 
-            val alreadyInQueue = pendingQueue.any { it.url == task.url } ||
-                activeTaskState.value?.url == task.url
-
-            if (!alreadyInQueue) {
-                pendingQueue.add(task)
-                restored++
+    fun updateTaskOutput(template: CommandTemplate, url: String, line: String, progress: Float) {
+        val key = makeKey(url, template.name)
+        val oldValue = mutableTaskList[key] ?: return
+        val newValue =
+            oldValue.run {
+                copy(
+                    output = output + line + "\n",
+                    currentLine = line,
+                    state = CustomCommandTask.State.Running(progress),
+                )
             }
-        }
-
-        if (restored > 0) {
-            publishQueueSnapshot()
-            ensureForegroundServiceStarted(appContext)
-            startSequentialRunnerIfNeeded(appContext)
-        }
-        return restored
+        mutableTaskList[key] = newValue
     }
 
-    fun pauseActiveTask(context: Context) {
-        val current = activeTaskState.value ?: return
-        val processId = current.id
-        try {
-            YoutubeDL.getInstance().destroyProcessById(processId)
-        } catch (_: Throwable) {
-            // Ignorar si el proceso ya terminó o no está registrado
-        }
-        activeTaskState.value = current.copy(status = TaskStatus.PAUSED)
-        NotificationUtil.updateProgress(
-            context = context.applicationContext,
-            notificationId = current.id.hashCode(),
-            title = current.title,
-            progress = (current.progress * 100).toInt().coerceIn(0, 100),
-            indeterminate = true,
-            paused = true,
+    fun onTaskEnded(template: CommandTemplate, url: String, response: String? = null) {
+        val key = makeKey(url, template.name)
+        NotificationUtil.finishNotification(
+            notificationId = key.toNotificationId(),
+            title = key,
+            text = context.getString(R.string.status_completed),
         )
-    }
-
-    fun cancelAll(context: Context) {
-        pendingQueue.clear()
-        val current = activeTaskState.value
-        if (current != null) {
-            try {
-                YoutubeDL.getInstance().destroyProcessById(current.id)
-            } catch (_: Throwable) {
-            }
-            activeTaskState.value = current.copy(status = TaskStatus.CANCELLED)
-        }
-        publishQueueSnapshot()
-        stopForegroundService(context.applicationContext)
-    }
-
-    private fun startSequentialRunnerIfNeeded(context: Context) {
-        if (!isRunnerActive.compareAndSet(false, true)) return
-
-        runnerJob = scope.launch {
-            try {
-                queueMutex.withLock {
-                    while (true) {
-                        val nextTask = pendingQueue.poll() ?: break
-                        publishQueueSnapshot()
-                        executeSingleTask(context, nextTask)
-                        delay(250L)
-                    }
+        mutableTaskList.run {
+            val oldValue = get(key) ?: return
+            val newValue =
+                oldValue.copy(state = CustomCommandTask.State.Completed).run {
+                    response?.let { copy(output = response) } ?: this
                 }
-            } finally {
-                activeTaskState.value = null
-                isRunnerActive.set(false)
-                publishQueueSnapshot()
-                stopForegroundService(context)
-            }
+            this[key] = newValue
         }
+        FileUtil.scanDownloadDirectoryToMediaLibrary(COMMAND_DIRECTORY.getString())
     }
 
-    private suspend fun executeSingleTask(context: Context, task: DownloadTask) {
-        val notificationId = task.id.hashCode()
-        val outputDir = File(task.outputDirPath).apply { mkdirs() }
-        val sidecarFile = File(outputDir, ".taolu_${task.id.hashCode()}.url")
-        sidecarFile.writeText(task.url)
+    fun onProcessEnded() = mutableProcessCount.update { it - 1 }
 
-        val runningTask = task.copy(status = TaskStatus.RUNNING, errorMessage = null)
-        activeTaskState.value = runningTask
+    fun onProcessCanceled(taskId: String) =
+        mutableTaskList.run {
+            get(taskId)?.let { this.put(taskId, it.copy(state = CustomCommandTask.State.Canceled)) }
+        }
 
-        NotificationUtil.updateProgress(
-            context = context,
-            notificationId = notificationId,
-            title = task.title,
-            progress = 0,
-            indeterminate = true,
-            paused = false,
+    fun onTaskError(errorReport: String, template: CommandTemplate, url: String) =
+        mutableTaskList.run {
+            val key = makeKey(url, template.name)
+            NotificationUtil.notifyError(
+                title = "",
+                notificationId = key.toNotificationId(),
+                report = errorReport,
+            )
+            val oldValue = mutableTaskList[key] ?: return
+            mutableTaskList[key] =
+                oldValue.copy(
+                    state = CustomCommandTask.State.Error(errorReport),
+                    currentLine = errorReport,
+                    output = oldValue.output + "\n" + errorReport,
+                )
+        }
+
+    private fun VideoInfo.toTask(playlistIndex: Int = 0, preferencesHash: Int): DownloadTaskItem =
+        DownloadTaskItem(
+            webpageUrl = webpageUrl.toString(),
+            title = title,
+            uploader = uploader ?: channel ?: uploaderId.toString(),
+            duration = duration?.roundToInt() ?: 0,
+            taskId = id + preferencesHash,
+            thumbnailUrl = thumbnail.toHttpsUrl(),
+            fileSizeApprox = fileSize ?: fileSizeApprox ?: .0,
+            playlistIndex = playlistIndex,
         )
 
-        val request = buildYtDlpRequest(task, outputDir)
+    fun updateState(state: State) = mutableDownloaderState.update { state }
 
-        try {
-            val response = YoutubeDL.getInstance().execute(
-                request,
-                task.id,
-            ) { progress, etaInSeconds, line ->
-                val clamped = progress.coerceIn(0f, 100f)
-                val updated = activeTaskState.value?.let { current ->
-                    if (current.id == task.id) {
-                        current.copy(
-                            progress = clamped / 100f,
-                            etaSeconds = etaInSeconds,
+    fun clearErrorState() {
+        mutableErrorState.update { ErrorState.None }
+    }
+
+    private fun fetchInfoError(url: String, errorReport: String) {
+        mutableErrorState.update { ErrorState.FetchInfoError(url, errorReport) }
+    }
+
+    private fun downloadError(url: String, errorReport: String) {
+        mutableErrorState.update { ErrorState.DownloadError(url, errorReport) }
+    }
+
+    private fun clearProgressState(isFinished: Boolean) {
+        mutableTaskState.update {
+            it.copy(progress = if (isFinished) 100f else 0f, progressText = "")
+        }
+        if (!isFinished) downloadResultTemp = Result.failure(Exception())
+    }
+
+    fun updatePlaylistResult(playlistResult: PlaylistResult = PlaylistResult()) =
+        mutablePlaylistResult.update { playlistResult }
+
+    fun getInfoAndDownload(
+        url: String,
+        preferences: DownloadUtil.DownloadPreferences =
+            DownloadUtil.DownloadPreferences.createFromPreferences(),
+    ) {
+        currentJob =
+            applicationScope.launch(Dispatchers.IO) {
+                updateState(State.FetchingInfo)
+                DownloadUtil.fetchVideoInfoFromUrl(url = url, preferences = preferences)
+                    .onFailure {
+                        manageDownloadError(
+                            th = it,
+                            url = url,
+                            isFetchingInfo = true,
+                            isTaskAborted = true,
                         )
-                    } else {
-                        current
+                    }
+                    .onSuccess { info ->
+                        downloadResultTemp =
+                            downloadVideo(videoInfo = info, preferences = preferences)
+                    }
+            }
+    }
+
+    fun addToDownloadQueue(
+        videoInfo: VideoInfo? = null,
+        url: String = videoInfo?.originalUrl ?: "",
+        preferences: DownloadUtil.DownloadPreferences =
+            DownloadUtil.DownloadPreferences.createFromPreferences(),
+    ) {
+        require(url.isNotEmpty() || videoInfo != null)
+
+        if (!isDownloaderAvailable()) {
+            ToastUtil.makeToast(R.string.task_added)
+            applicationScope
+                .launch(Dispatchers.Default) {
+                    while (!isDownloaderAvailable()) {
+                        delay(3000)
                     }
                 }
-                if (updated != null) {
-                    activeTaskState.value = updated
+                .invokeOnCompletion {
+                    videoInfo?.let {
+                        downloadVideoWithInfo(info = videoInfo, preferences = preferences)
+                    } ?: getInfoAndDownload(url, preferences)
                 }
-                NotificationUtil.updateProgress(
-                    context = context,
-                    notificationId = notificationId,
-                    title = updated?.title ?: task.title,
-                    progress = clamped.toInt(),
-                    indeterminate = clamped <= 0f,
-                    paused = false,
-                )
-                if (!line.isNullOrBlank()) {
-                    DownloadProgressTracker.onProgressLine(line)
-                }
-            }
-
-            val finalTask = if (response.exitCode == 0) {
-                cleanupSidecarAndParts(outputDir, sidecarFile, task.url)
-                NotificationUtil.notifyCompletedSilently(
-                    context = context,
-                    notificationId = notificationId,
-                    title = task.title,
-                )
-                runningTask.copy(status = TaskStatus.COMPLETED, progress = 1f)
-            } else {
-                val err = response.out ?: "Exit code ${response.exitCode}"
-                NotificationUtil.notifyFailedSilently(
-                    context = context,
-                    notificationId = notificationId,
-                    title = task.title,
-                    reason = err,
-                )
-                runningTask.copy(status = TaskStatus.FAILED, errorMessage = err)
-            }
-            activeTaskState.value = finalTask
-        } catch (t: Throwable) {
-            val wasPaused = activeTaskState.value?.status == TaskStatus.PAUSED
-            if (wasPaused) {
-                pendingQueue.add(
-                    runningTask.copy(status = TaskStatus.QUEUED)
-                )
-                publishQueueSnapshot()
-            } else {
-                val msg = t.message ?: t::class.java.simpleName
-                NotificationUtil.notifyFailedSilently(
-                    context = context,
-                    notificationId = notificationId,
-                    title = task.title,
-                    reason = msg,
-                )
-                activeTaskState.value = runningTask.copy(
-                    status = TaskStatus.FAILED,
-                    errorMessage = msg,
-                )
-            }
+        } else {
+            videoInfo?.let { downloadVideoWithInfo(info = videoInfo, preferences = preferences) }
+                ?: getInfoAndDownload(url, preferences)
         }
     }
 
-    private fun buildYtDlpRequest(task: DownloadTask, outputDir: File): YoutubeDLRequest {
-        return YoutubeDLRequest(task.url).apply {
-            addOption("-P", outputDir.absolutePath)
-            addOption("-o", "%(title).180B [%(id)s].%(ext)s")
-            addOption("--continue")
-            addOption("--part")
-            addOption("--no-mtime")
-            addOption("--newline")
+    fun downloadVideoWithInfo(
+        info: VideoInfo,
+        preferences: DownloadUtil.DownloadPreferences =
+            DownloadUtil.DownloadPreferences.createFromPreferences(),
+    ) {
+        currentJob =
+            applicationScope.launch(Dispatchers.IO) {
+                downloadResultTemp = downloadVideo(videoInfo = info, preferences = preferences)
+            }
+    }
 
-            when (task.mode) {
-                MediaMode.VIDEO -> {
-                    addOption("-f", "bestvideo+bestaudio/best")
-                    addOption("--merge-output-format", "mp4")
-                }
-                MediaMode.AUDIO_OPUS -> {
-                    addOption("-f", "bestaudio[acodec=opus]/bestaudio")
-                    addOption("--remux-video", "opus")
+    /**
+     * This method is used for download a single video and multiple videos from playlist at the same
+     * time.
+     *
+     * @see downloadVideoInPlaylistByIndexList
+     * @see getInfoAndDownload
+     */
+    @CheckResult
+    private suspend fun downloadVideo(
+        playlistIndex: Int = 0,
+        playlistUrl: String = "",
+        videoInfo: VideoInfo,
+        preferences: DownloadUtil.DownloadPreferences =
+            DownloadUtil.DownloadPreferences.createFromPreferences(),
+    ): Result<List<String>> {
+
+        Log.d(TAG, preferences.subtitleLanguage)
+        mutableTaskState.update { videoInfo.toTask(preferencesHash = preferences.hashCode()) }
+
+        val isDownloadingPlaylist = downloaderState.value is State.DownloadingPlaylist
+        if (!isDownloadingPlaylist) updateState(State.DownloadingVideo)
+        val taskId = videoInfo.id + preferences.hashCode()
+        val notificationId = taskId.toNotificationId()
+        Log.d(TAG, "downloadVideo: id=${videoInfo.id} " + videoInfo.title)
+        Log.d(TAG, "notificationId: $notificationId")
+
+        NotificationUtil.notifyProgress(notificationId = notificationId, title = videoInfo.title)
+        return DownloadUtil.downloadVideo(
+                videoInfo = videoInfo,
+                playlistUrl = playlistUrl,
+                playlistItem = playlistIndex,
+                downloadPreferences = preferences,
+                taskId = videoInfo.id + preferences.hashCode(),
+            ) { progress, _, line ->
+                Log.d(TAG, line)
+                mutableTaskState.update { it.copy(progress = progress, progressText = line) }
+                NotificationUtil.notifyProgress(
+                    notificationId = notificationId,
+                    progress = progress.toInt(),
+                    text = line,
+                    title = videoInfo.title,
+                    taskId = taskId,
+                )
+            }
+            .onFailure {
+                manageDownloadError(
+                    th = it,
+                    url = videoInfo.originalUrl,
+                    title = videoInfo.title,
+                    isFetchingInfo = false,
+                    notificationId = notificationId,
+                    isTaskAborted = !isDownloadingPlaylist,
+                )
+            }
+            .onSuccess {
+                if (!isDownloadingPlaylist) finishProcessing()
+                val text =
+                    context.getString(
+                        if (it.isEmpty()) R.string.status_completed
+                        else R.string.download_finish_notification
+                    )
+                FileUtil.createIntentForOpeningFile(it.firstOrNull()).run {
+                    NotificationUtil.finishNotification(
+                        notificationId,
+                        title = videoInfo.title,
+                        text = text,
+                        intent =
+                            if (this != null)
+                                PendingIntent.getActivity(
+                                    context,
+                                    0,
+                                    this,
+                                    PendingIntent.FLAG_IMMUTABLE,
+                                )
+                            else null,
+                    )
                 }
             }
+    }
 
-            if (PreferenceUtil.getBoolean("cookies", false)) {
-                val cookiesFile = File(outputDir.parentFile ?: outputDir, "cookies.txt")
-                if (cookiesFile.exists()) {
-                    addOption("--cookies", cookiesFile.absolutePath)
+    fun downloadVideoInPlaylistByIndexList(
+        url: String,
+        indexList: List<Int>,
+        playlistItemList: List<PlaylistEntry> = emptyList(),
+        preferences: DownloadUtil.DownloadPreferences =
+            DownloadUtil.DownloadPreferences.createFromPreferences(),
+    ) {
+        val itemCount = indexList.size
+
+        if (!isDownloaderAvailable()) return
+
+        mutableDownloaderState.update { State.DownloadingPlaylist() }
+
+        currentJob =
+            applicationScope.launch(Dispatchers.IO) {
+                for (i in indexList.indices) {
+                    mutableDownloaderState.update {
+                        if (it is State.DownloadingPlaylist)
+                            it.copy(currentItem = i + 1, itemCount = indexList.size)
+                        else return@launch
+                    }
+
+                    NotificationUtil.updateServiceNotificationForPlaylist(
+                        index = i + 1,
+                        itemCount = itemCount,
+                    )
+
+                    val playlistIndex = indexList[i]
+                    val playlistEntry = playlistItemList.getOrNull(i)
+
+                    Log.d(TAG, playlistEntry?.title.toString())
+
+                    val title = playlistEntry?.title
+
+                    DownloadUtil.fetchVideoInfoFromUrl(
+                            url = url,
+                            playlistIndex = playlistIndex,
+                            preferences = preferences,
+                        )
+                        .onSuccess {
+                            if (downloaderState.value !is State.DownloadingPlaylist) return@launch
+                            downloadResultTemp =
+                                downloadVideo(
+                                        videoInfo = it,
+                                        playlistIndex = playlistIndex,
+                                        playlistUrl = url,
+                                        preferences = preferences,
+                                    )
+                                    .onFailure { th ->
+                                        manageDownloadError(
+                                            th = th,
+                                            url = it.originalUrl,
+                                            title = it.title,
+                                            isFetchingInfo = false,
+                                            isTaskAborted = false,
+                                        )
+                                    }
+                        }
+                        .onFailure { th ->
+                            manageDownloadError(
+                                th = th,
+                                url = playlistEntry?.url,
+                                title = title,
+                                isFetchingInfo = true,
+                                isTaskAborted = false,
+                            )
+                        }
                 }
+                finishProcessing()
             }
+    }
+
+    private fun finishProcessing() {
+        if (downloaderState.value is State.Idle) return
+        mutableTaskState.update { it.copy(progress = 100f, progressText = "") }
+        clearProgressState(isFinished = true)
+        updateState(State.Idle)
+        clearErrorState()
+    }
+
+    /**
+     * @param isTaskAborted Determines if the download task is aborted due to the given `Exception`
+     */
+    fun manageDownloadError(
+        th: Throwable,
+        url: String?,
+        title: String? = null,
+        isFetchingInfo: Boolean,
+        isTaskAborted: Boolean = true,
+        notificationId: Int? = null,
+    ) {
+        if (th is YoutubeDL.CanceledException) return
+        th.printStackTrace()
+        val resId =
+            if (isFetchingInfo) R.string.fetch_info_error_msg else R.string.download_error_msg
+        ToastUtil.makeToastSuspend(context.getString(resId))
+
+        val notificationTitle = title ?: url
+
+        if (isFetchingInfo) {
+            fetchInfoError(url = url.toString(), errorReport = th.message.toString())
+        } else {
+            downloadError(url = url.toString(), errorReport = th.message.toString())
+        }
+
+        notificationId?.let {
+            NotificationUtil.finishNotification(
+                notificationId = notificationId,
+                title = notificationTitle,
+                text = context.getString(R.string.download_error_msg),
+            )
+        }
+        if (isTaskAborted) {
+            updateState(State.Idle)
+            clearProgressState(isFinished = false)
         }
     }
 
-    private fun findPartialFiles(outputDir: File): List<File> {
-        if (!outputDir.exists() || !outputDir.isDirectory) return emptyList()
-        return outputDir.listFiles { file ->
-            file.isFile && file.name.endsWith(".part", ignoreCase = true)
-        }?.sortedBy { it.lastModified() } ?: emptyList()
+    fun cancelDownload() {
+        ToastUtil.makeToast(context.getString(R.string.task_canceled))
+        currentJob?.cancel(CancellationException(context.getString(R.string.task_canceled)))
+        updateState(State.Idle)
+        clearProgressState(isFinished = false)
+        taskState.value.taskId.run {
+            YoutubeDL.destroyProcessById(this)
+            NotificationUtil.cancelNotification(this.toNotificationId())
+        }
     }
 
-    private fun readSidecarUrl(partFile: File): String? {
-        val dir = partFile.parentFile ?: return null
-        val sidecars = dir.listFiles { file ->
-            file.isFile && file.name.startsWith(".taolu_") && file.name.endsWith(".url")
-        } ?: return null
-        return sidecars
-            .minByOrNull { kotlin.math.abs(it.lastModified() - partFile.lastModified()) }
-            ?.readText()
-            ?.trim()
-            ?.takeIf { it.startsWith("http") }
+    fun executeCommandWithUrl(url: String) =
+        applicationScope.launch(Dispatchers.IO) { DownloadUtil.executeCommandInBackground(url) }
+
+    fun openDownloadResult() {
+        if (taskState.value.progress == 100f) FileUtil.openFileFromResult(downloadResultTemp)
     }
 
-    private fun cleanupSidecarAndParts(outputDir: File, sidecarFile: File, url: String) {
-        if (sidecarFile.exists()) sidecarFile.delete()
-        outputDir.listFiles { file ->
-            file.isFile && file.name.startsWith(".taolu_") && file.name.endsWith(".url") &&
-                runCatching { file.readText().trim() == url }.getOrDefault(false)
-        }?.forEach { it.delete() }
-    }
+    fun onProcessStarted() = mutableProcessCount.update { it + 1 }
 
-    private fun publishQueueSnapshot() {
-        queueState.value = pendingQueue.toList()
-    }
-
-    private fun defaultOutputDir(context: Context): File {
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        return File(base, "TaoluDownloads").apply { mkdirs() }
-    }
-
-    private fun ensureForegroundServiceStarted(context: Context) {
-        val intent = Intent(context, DownloadService::class.java)
-        ContextCompat.startForegroundService(context, intent)
-    }
-
-    private fun stopForegroundService(context: Context) {
-        val intent = Intent(context, DownloadService::class.java)
-        context.stopService(intent)
-    }
-
-    fun isProcessAlive(context: Context): Boolean {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
-        val myPid = Process.myPid()
-        return am.runningAppProcesses?.any { it.pid == myPid } ?: true
-    }
-
-    fun sdkAtLeast(version: Int): Boolean = Build.VERSION.SDK_INT >= version
+    fun String.toNotificationId(): Int = this.hashCode()
 }
