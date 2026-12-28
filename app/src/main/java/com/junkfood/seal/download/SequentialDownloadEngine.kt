@@ -202,7 +202,7 @@ object SequentialDownloadEngine {
             addOption("--no-check-certificate")
             addOption(
                 "--extractor-args",
-                "youtube:player_client=android_vr,android,web_safari,ios",
+                "youtube:player_client=web_safari,mweb,android_vr,android",
             )
             when (item.mode) {
                 Mode.VIDEO -> {
