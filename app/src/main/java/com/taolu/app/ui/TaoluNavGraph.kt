@@ -41,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.taolu.app.ui.screen.HomeScreen
 import com.taolu.app.ui.screen.LibraryScreen
 import com.taolu.app.ui.screen.SearchScreen
 import com.taolu.app.ui.screen.SettingsScreen
@@ -156,7 +157,9 @@ fun TaoluNavGraph() {
             startDestination = TaoluRoute.Home.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(TaoluRoute.Home.route) { PlaceholderScreen("Home") }
+            composable(TaoluRoute.Home.route) {
+                HomeScreen(viewModel = downloadViewModel)
+            }
             composable(TaoluRoute.Search.route) {
                 SearchScreen(viewModel = downloadViewModel)
             }
