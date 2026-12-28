@@ -27,7 +27,7 @@ import com.junkfood.seal.util.PreferenceUtil.getString
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
-import com.taolu.app.R
+import com.junkfood.seal.R
 import com.yausername.youtubedl_android.YoutubeDL
 import java.util.concurrent.CancellationException
 import kotlin.math.roundToInt
