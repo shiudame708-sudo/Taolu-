@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.taolu.app.R
+import com.junkfood.seal.R
 
 val PoppinsFamily = FontFamily(
     Font(R.font.poppins_semibold, FontWeight.SemiBold),
