@@ -38,7 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -77,9 +76,9 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    // 1) Escaneo de la carpeta: solo depende de la pestaña y del refreshTick
-    val allFiles by produceState(
-        initialValue = emptyList<FileItem>(),
+    // 1) Escaneo de la carpeta. Inicialmente null = "cargando" (no lo mismo que "vacío")
+    val allFiles by produceState<List<FileItem>?>(
+        initialValue = null,
         selectedTab,
         refreshTick,
     ) {
@@ -103,8 +102,9 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 
     // 2) Filtrado y ordenado en memoria (rápido, sin I/O), dependiente de búsqueda y orden
     val files = remember(allFiles, searchQuery, sortMode) {
-        val filtered = if (searchQuery.isBlank()) allFiles
-        else allFiles.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        val source = allFiles ?: return@remember emptyList()
+        val filtered = if (searchQuery.isBlank()) source
+        else source.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
         when (sortMode) {
             LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
@@ -114,11 +114,6 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.sizeMb }
             LibrarySort.SIZE_ASC -> filtered.sortedBy { it.sizeMb }
         }
-    }
-
-    // 3) Volver al inicio de la lista cuando cambia la búsqueda o el orden
-    LaunchedEffect(searchQuery, sortMode) {
-        listState.scrollToItem(0)
     }
 
     if (renameTarget != null) {
@@ -187,7 +182,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         ) {
             OutlinedTextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = { newValue ->
+                    searchQuery = newValue
+                    scope.launch { listState.requestScrollToItem(0) }
+                },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("Buscar por nombre") },
                 singleLine = true,
@@ -218,6 +216,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                             onClick = {
                                 sortMode = option
                                 sortMenuExpanded = false
+                                scope.launch { listState.requestScrollToItem(0) }
                             },
                         )
                     }
@@ -225,42 +224,48 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        if (files.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Text(
-                    text = if (searchQuery.isBlank())
-                        "No hay archivos en ${if (selectedTab == LibraryTab.AUDIO) "Audio" else "Video"}"
-                    else "Sin resultados para \"$searchQuery\"",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        when {
+            allFiles == null -> {
+                // Cargando: no mostrar mensaje de "vacío" todavía
             }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(
-                    items = files,
-                    key = { it.path },
-                    contentType = { "file" },
-                ) { item ->
-                    FileItemRow(
-                        item = item,
-                        onOpen = { openFile(context, File(item.path)) },
-                        onShare = { shareFile(context, File(item.path)) },
-                        onRename = { renameTarget = File(item.path) },
-                        onDelete = {
-                            File(item.path).delete()
-                            refreshTick++
-                        },
+            files.isEmpty() -> {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Text(
+                        text = if (searchQuery.isBlank())
+                            "No hay archivos en ${if (selectedTab == LibraryTab.AUDIO) "Audio" else "Video"}"
+                        else "Sin resultados para \"$searchQuery\"",
+                        modifier = Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = files,
+                        key = { it.path },
+                        contentType = { "file" },
+                    ) { item ->
+                        FileItemRow(
+                            item = item,
+                            onOpen = { openFile(context, File(item.path)) },
+                            onShare = { shareFile(context, File(item.path)) },
+                            onRename = { renameTarget = File(item.path) },
+                            onDelete = {
+                                File(item.path).delete()
+                                refreshTick++
+                            },
+                        )
+                    }
                 }
             }
         }
