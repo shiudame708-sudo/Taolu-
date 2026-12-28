@@ -248,6 +248,11 @@ object SequentialDownloadEngine {
             }
         }
 
+        // Snapshot de archivos antes de la descarga (para escanear solo los nuevos)
+        val filesBefore = outDir.listFiles { f ->
+            f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
+        }?.map { it.absolutePath }?.toSet() ?: emptySet()
+
         try {
             val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
                 val pct = progress.coerceIn(0f, 100f)
@@ -265,7 +270,7 @@ object SequentialDownloadEngine {
             }
             if (res.exitCode == 0) {
                 if (sidecar.exists()) sidecar.delete()
-                scanOutputDir(context, outDir)
+                scanNewFiles(context, outDir, filesBefore)
                 NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
                 _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
             } else {
@@ -285,10 +290,14 @@ object SequentialDownloadEngine {
         }
     }
 
-    private fun scanOutputDir(context: Context, dir: File) {
+    /**
+     * Escanea solo los archivos nuevos que aparecieron en [dir] después de la descarga.
+     * Evita reescanear toda la carpeta (que con 900+ archivos es lento).
+     */
+    private fun scanNewFiles(context: Context, dir: File, before: Set<String>) {
         val files = dir.listFiles { f ->
             f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
-        }?.map { it.absolutePath } ?: return
+        }?.map { it.absolutePath }?.filter { it !in before } ?: return
         if (files.isNotEmpty()) {
             MediaScannerConnection.scanFile(context, files.toTypedArray(), null, null)
         }
