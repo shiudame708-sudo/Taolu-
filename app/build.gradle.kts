@@ -104,9 +104,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("githubPublish")
-            }
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             if (keystorePropertiesFile.exists()) {
