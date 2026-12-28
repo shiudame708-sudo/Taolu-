@@ -1,3 +1,7 @@
+/*
+ * Forked from Seal (GPL-3.0) by junkfood02.
+ * Modified for Taolu (套路) - com.taolu.app.
+ */
 @file:Suppress("UnstableApiUsage")
 
 import com.android.build.api.variant.FilterConfiguration
@@ -44,8 +48,8 @@ android {
     buildFeatures { buildConfig = true }
 
     defaultConfig {
-        applicationId = "com.junkfood.seal"
-        minSdk = 24
+        applicationId = "com.taolu.app"
+        minSdk = 26
         targetSdk = 35
         versionCode = 200_000_150
         check(versionCode == currentVersionCode)
@@ -110,7 +114,7 @@ android {
             }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "Seal Debug")
+            resValue("string", "app_name", "Taolu (套路) Debug")
         }
     }
 
@@ -125,7 +129,7 @@ android {
         create("githubPreview") {
             dimension = "publishChannel"
             applicationIdSuffix = ".preview"
-            resValue("string", "app_name", "Seal Preview")
+            resValue("string", "app_name", "Taolu (套路) Preview")
         }
 
         create("fdroid") {
@@ -139,7 +143,7 @@ android {
     applicationVariants.all {
         outputs.all {
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                "Seal-${defaultConfig.versionName}-${name}.apk"
+                "Taolu-${defaultConfig.versionName}-${name}.apk"
         }
     }
 
@@ -151,7 +155,7 @@ android {
     }
     androidResources { generateLocaleConfig = true }
 
-    namespace = "com.junkfood.seal"
+    namespace = "com.taolu.app"
 }
 
 ktfmt { kotlinLangStyle() }
@@ -183,6 +187,10 @@ dependencies {
     implementation(libs.okhttp)
 
     implementation(libs.bundles.youtubedlAndroid)
+
+    implementation(libs.newpipe.extractor)
+    implementation(libs.youtube.player.core)
+    implementation(libs.youtube.player.custom.ui)
 
     implementation(libs.mmkv)
 
