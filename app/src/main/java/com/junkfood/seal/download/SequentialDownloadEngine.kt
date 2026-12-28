@@ -9,7 +9,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
-import com.taolu.app.cookies.CookieManager
+import com.taolu.app.potoken.PoTokenProviderImpl
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -182,6 +182,11 @@ object SequentialDownloadEngine {
         }
     }
 
+    private fun extractYouTubeVideoId(url: String): String? {
+        val regex = Regex("(?:v=|youtu\\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})")
+        return regex.find(url)?.groupValues?.get(1)
+    }
+
     private suspend fun runItem(context: Context, item: JobItem) {
         val notifId = item.id.hashCode()
         val outDir = File(item.outputDirPath).apply { mkdirs() }
@@ -192,6 +197,13 @@ object SequentialDownloadEngine {
 
         NotificationUtil.updateProgress(context, notifId, item.title, 0, indeterminate = true, paused = false)
 
+        val videoId = extractYouTubeVideoId(item.url)
+        val poTokenResult = if (videoId != null) {
+            runCatching { PoTokenProviderImpl.getWebClientPoToken(videoId, context) }.getOrNull()
+        } else {
+            null
+        }
+
         val request = YoutubeDLRequest(item.url).apply {
             addOption("-P", outDir.absolutePath)
             addOption("-o", "%(title).180B [%(id)s].%(ext)s")
@@ -200,10 +212,12 @@ object SequentialDownloadEngine {
             addOption("--no-mtime")
             addOption("--newline")
             addOption("--no-check-certificate")
-            addOption(
-                "--extractor-args",
-                "youtube:player_client=web_safari,mweb,android_vr,android",
-            )
+            if (poTokenResult != null) {
+                addOption(
+                    "--extractor-args",
+                    "youtube:player_client=web;po_token=web.gvs+${poTokenResult.streamingPot},web.player+${poTokenResult.playerPot};visitor_data=${poTokenResult.visitorData}",
+                )
+            }
             when (item.mode) {
                 Mode.VIDEO -> {
                     addOption("-f", "bestvideo+bestaudio/best")
@@ -213,9 +227,6 @@ object SequentialDownloadEngine {
                     addOption("-f", "bestaudio[acodec=opus]/bestaudio")
                     addOption("--remux-video", "opus")
                 }
-            }
-            if (CookieManager.hasCookies(context)) {
-                addOption("--cookies", CookieManager.getCookiesFile(context).absolutePath)
             }
         }
 
