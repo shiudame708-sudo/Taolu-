@@ -18,10 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -56,16 +60,31 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var selectedTab by remember { mutableStateOf(LibraryTab.AUDIO) }
     var refreshTick by remember { mutableStateOf(0) }
     var renameTarget by remember { mutableStateOf<File?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortMode by remember { mutableStateOf(LibrarySort.NAME_AZ) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val files = remember(selectedTab, refreshTick) {
+    val files = remember(selectedTab, refreshTick, searchQuery, sortMode) {
         val dir = when (selectedTab) {
             LibraryTab.AUDIO -> StorageManager.getAudioDir(context)
             LibraryTab.VIDEO -> StorageManager.getVideoDir(context)
         }
-        dir.listFiles { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part") }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
+        val all = dir.listFiles { f ->
+            f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part")
+        }?.toList().orEmpty()
+
+        val filtered = if (searchQuery.isBlank()) all
+        else all.filter { it.name.contains(searchQuery, ignoreCase = true) }
+
+        when (sortMode) {
+            LibrarySort.NAME_AZ -> filtered.sortedBy { it.name.lowercase() }
+            LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
+            LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified() }
+            LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified() }
+            LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.length() }
+            LibrarySort.SIZE_ASC -> filtered.sortedBy { it.length() }
+        }
     }
 
     if (renameTarget != null) {
@@ -127,6 +146,49 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             )
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Buscar por nombre") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Buscar",
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                },
+            )
+            IconButton(onClick = { sortMenuExpanded = true }) {
+                Icon(
+                    imageVector = Icons.Rounded.Sort,
+                    contentDescription = "Ordenar",
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+            ) {
+                LibrarySort.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            sortMode = option
+                            sortMenuExpanded = false
+                        },
+                    )
+                }
+            }
+        }
+
         if (files.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,7 +196,9 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Text(
-                    text = "No hay archivos en ${if (selectedTab == LibraryTab.AUDIO) "Audio" else "Video"}",
+                    text = if (searchQuery.isBlank())
+                        "No hay archivos en ${if (selectedTab == LibraryTab.AUDIO) "Audio" else "Video"}"
+                    else "Sin resultados para \"$searchQuery\"",
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -163,6 +227,15 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
 }
 
 private enum class LibraryTab { AUDIO, VIDEO }
+
+private enum class LibrarySort(val label: String) {
+    NAME_AZ("Nombre A-Z"),
+    NAME_ZA("Nombre Z-A"),
+    NEWEST("Más reciente"),
+    OLDEST("Más antiguo"),
+    SIZE_DESC("Tamaño mayor"),
+    SIZE_ASC("Tamaño menor"),
+}
 
 @Composable
 private fun FileItemRow(
