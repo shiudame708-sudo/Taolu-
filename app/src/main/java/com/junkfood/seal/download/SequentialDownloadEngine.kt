@@ -1,0 +1,256 @@
+package com.junkfood.seal.download
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.junkfood.seal.Downloader
+import com.junkfood.seal.util.DownloadProgressTracker
+import com.junkfood.seal.util.NotificationUtil
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+object SequentialDownloadEngine {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
+    private val queue = ConcurrentLinkedQueue<JobItem>()
+    private val running = AtomicBoolean(false)
+    private var workerJob: Job? = null
+
+    private val _activeJob = MutableStateFlow<JobItem?>(null)
+    val activeJob: StateFlow<JobItem?> = _activeJob.asStateFlow()
+
+    private val _pendingJobs = MutableStateFlow<List<JobItem>>(emptyList())
+    val pendingJobs: StateFlow<List<JobItem>> = _pendingJobs.asStateFlow()
+
+    enum class Mode {
+        VIDEO,
+        AUDIO_OPUS,
+    }
+
+    enum class Status {
+        QUEUED,
+        RUNNING,
+        PAUSED,
+        COMPLETED,
+        FAILED,
+        CANCELLED,
+    }
+
+    data class JobItem(
+        val id: String,
+        val url: String,
+        val mode: Mode,
+        val title: String = url,
+        val outputDirPath: String,
+        val status: Status = Status.QUEUED,
+        val progress: Float = 0f,
+        val error: String? = null,
+    )
+
+    fun enqueue(
+        context: Context,
+        url: String,
+        mode: Mode,
+        title: String = url,
+        outputDir: File = defaultDir(context),
+        serviceClass: Class<*>? = null,
+    ): JobItem {
+        val appContext = context.applicationContext
+        outputDir.mkdirs()
+
+        val item = JobItem(
+            id = "taolu_${System.nanoTime()}_${url.hashCode()}",
+            url = url.trim(),
+            mode = mode,
+            title = title,
+            outputDirPath = outputDir.absolutePath,
+        )
+        queue.add(item)
+        syncQueue()
+
+        serviceClass?.let {
+            ContextCompat.startForegroundService(appContext, Intent(appContext, it))
+        }
+        startIfNeeded(appContext, serviceClass)
+        return item
+    }
+
+    fun pauseActive(context: Context) {
+        val current = _activeJob.value ?: return
+        runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
+        _activeJob.value = current.copy(status = Status.PAUSED)
+        NotificationUtil.updateProgress(
+            context = context.applicationContext,
+            notificationId = current.id.hashCode(),
+            title = current.title,
+            progress = (current.progress * 100).toInt().coerceIn(0, 100),
+            indeterminate = true,
+            paused = true,
+        )
+    }
+
+    fun resumePartialFiles(
+        context: Context,
+        outputDir: File = defaultDir(context),
+        serviceClass: Class<*>? = null,
+    ): Int {
+        val parts = outputDir.listFiles { f -> f.isFile && f.name.endsWith(".part", true) }
+            ?.sortedBy { it.lastModified() }
+            .orEmpty()
+        if (parts.isEmpty()) return 0
+
+        var added = 0
+        for (part in parts) {
+            val url = findSidecarUrl(part) ?: continue
+            val exists = queue.any { it.url == url } || _activeJob.value?.url == url
+            if (exists) continue
+
+            val mode = if (part.name.contains(".opus", true)) Mode.AUDIO_OPUS else Mode.VIDEO
+            queue.add(
+                JobItem(
+                    id = "resume_${part.name.hashCode()}",
+                    url = url,
+                    mode = mode,
+                    title = part.name.removeSuffix(".part"),
+                    outputDirPath = outputDir.absolutePath,
+                ),
+            )
+            added++
+        }
+
+        if (added > 0) {
+            syncQueue()
+            serviceClass?.let {
+                ContextCompat.startForegroundService(context.applicationContext, Intent(context.applicationContext, it))
+            }
+            startIfNeeded(context.applicationContext, serviceClass)
+        }
+        return added
+    }
+
+    fun cancelAll(context: Context, serviceClass: Class<*>? = null) {
+        queue.clear()
+        _activeJob.value?.let { current ->
+            runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
+            _activeJob.value = current.copy(status = Status.CANCELLED)
+        }
+        syncQueue()
+        serviceClass?.let {
+            context.applicationContext.stopService(Intent(context.applicationContext, it))
+        }
+    }
+
+    private fun startIfNeeded(context: Context, serviceClass: Class<*>?) {
+        if (!running.compareAndSet(false, true)) return
+        workerJob = scope.launch {
+            try {
+                mutex.withLock {
+                    while (true) {
+                        val next = queue.poll() ?: break
+                        syncQueue()
+                        runItem(context, next)
+                        delay(200L)
+                    }
+                }
+            } finally {
+                _activeJob.value = null
+                running.set(false)
+                syncQueue()
+                serviceClass?.let {
+                    context.stopService(Intent(context, it))
+                }
+            }
+        }
+    }
+
+    private suspend fun runItem(context: Context, item: JobItem) {
+        val notifId = item.id.hashCode()
+        val outDir = File(item.outputDirPath).apply { mkdirs() }
+        val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
+
+        val current = item.copy(status = Status.RUNNING, error = null)
+        _activeJob.value = current
+
+        NotificationUtil.updateProgress(context, notifId, item.title, 0, indeterminate = true, paused = false)
+
+        val request = YoutubeDLRequest(item.url).apply {
+            addOption("-P", outDir.absolutePath)
+            addOption("-o", "%(title).180B [%(id)s].%(ext)s")
+            addOption("--continue")
+            addOption("--part")
+            addOption("--no-mtime")
+            addOption("--newline")
+            when (item.mode) {
+                Mode.VIDEO -> {
+                    addOption("-f", "bestvideo+bestaudio/best")
+                    addOption("--merge-output-format", "mp4")
+                }
+                Mode.AUDIO_OPUS -> {
+                    addOption("-f", "bestaudio[acodec=opus]/bestaudio")
+                    addOption("--remux-video", "opus")
+                }
+            }
+        }
+
+        try {
+            val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
+                val pct = progress.coerceIn(0f, 100f)
+                _activeJob.value = _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
+                NotificationUtil.updateProgress(context, notifId, item.title, pct.toInt(), pct <= 0f, paused = false)
+                if (!line.isNullOrBlank()) DownloadProgressTracker.onProgressLine(line)
+            }
+            if (res.exitCode == 0) {
+                if (sidecar.exists()) sidecar.delete()
+                NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
+                _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
+            } else {
+                val msg = res.out ?: "Exit code ${res.exitCode}"
+                NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
+                _activeJob.value = current.copy(status = Status.FAILED, error = msg)
+            }
+        } catch (t: Throwable) {
+            if (_activeJob.value?.status == Status.PAUSED) {
+                queue.add(current.copy(status = Status.QUEUED))
+                syncQueue()
+            } else {
+                val msg = t.message ?: t::class.java.simpleName
+                NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
+                _activeJob.value = current.copy(status = Status.FAILED, error = msg)
+            }
+        }
+    }
+
+    private fun findSidecarUrl(part: File): String? {
+        val dir = part.parentFile ?: return null
+        return dir.listFiles { f -> f.isFile && f.name.startsWith(".taolu_") && f.name.endsWith(".url") }
+            ?.minByOrNull { kotlin.math.abs(it.lastModified() - part.lastModified()) }
+            ?.readText()?.trim()?.takeIf { it.startsWith("http") }
+    }
+
+    private fun syncQueue() {
+        _pendingJobs.value = queue.toList()
+    }
+
+    private fun defaultDir(context: Context): File {
+        val base = context.getExternalFilesDir(null) ?: context.filesDir
+        return File(base, "TaoluDownloads").apply { mkdirs() }
+    }
+
+    // Referencia explícita para que el import de Downloader siga claro si lo usas como puente
+    private val unusedDownloaderRef: Downloader.Companion = Downloader
+}
