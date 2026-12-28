@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
+import com.taolu.app.cookies.CookieManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -212,6 +213,9 @@ object SequentialDownloadEngine {
                     addOption("-f", "bestaudio[acodec=opus]/bestaudio")
                     addOption("--remux-video", "opus")
                 }
+            }
+            if (CookieManager.hasCookies(context)) {
+                addOption("--cookies", CookieManager.getCookiesFile(context).absolutePath)
             }
         }
 
