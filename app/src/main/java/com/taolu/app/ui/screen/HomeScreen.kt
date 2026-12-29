@@ -70,33 +70,17 @@ import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.QualityOptions
 import com.taolu.app.util.SearchHistory
 import com.taolu.app.util.SearchSuggestions
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
-import java.io.Serializable
+import com.taolu.app.util.YoutubeResult
+import com.taolu.app.util.YoutubeSearch
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import org.json.JSONObject
 
-private const val MAX_RESULTS = 15
 private const val SUGGESTION_DELAY_MS = 250L
 private const val MAX_HISTORY_WHILE_TYPING = 3
 private const val SEARCH_CACHE_TTL_MS = 20 * 60 * 1000L // 20 minutos
-
-private data class YoutubeResult(
-    val id: String,
-    val title: String,
-    val thumbnail: String,
-    val uploader: String?,
-    val durationSeconds: Long?,
-) : Serializable {
-    val url: String
-        get() = "https://www.youtube.com/watch?v=$id"
-}
 
 private data class SearchCacheEntry(
     val results: ArrayList<YoutubeResult>,
@@ -160,7 +144,7 @@ fun HomeScreen(
         isLoading = true
         searchJob = scope.launch {
             try {
-                val found = searchYoutube(text)
+                val found = YoutubeSearch.search(text)
                 listState.requestScrollToItem(0)
                 results = found
                 lastQuery = text
@@ -252,6 +236,8 @@ fun HomeScreen(
                             null
                         },
                 )
+            // Mientras llegan las sugerencias no se muestran los resultados de otra búsqueda
+            isTyping && typed.isNotEmpty() && !typed.equals(lastQuery, ignoreCase = true) -> Unit
             isLoading -> LoadingMessage()
             currentError != null ->
                 CenteredMessage(currentError, color = MaterialTheme.colorScheme.error)
@@ -490,51 +476,6 @@ private fun CenteredMessage(
         )
     }
 }
-
-private suspend fun searchYoutube(query: String): ArrayList<YoutubeResult> =
-    runInterruptible(Dispatchers.IO) {
-        val request =
-            YoutubeDLRequest("ytsearch$MAX_RESULTS:$query")
-                .addOption("--flat-playlist")
-                .addOption("--dump-single-json")
-                .addOption("--no-warnings")
-        val res = YoutubeDL.getInstance().execute(request, "search_${System.nanoTime()}") { _, _, _ -> }
-        if (res.exitCode != 0) throw IllegalStateException(res.out)
-        parseResults(res.out)
-    }
-
-private fun parseResults(output: String): ArrayList<YoutubeResult> {
-    val results = ArrayList<YoutubeResult>()
-    val seenIds = HashSet<String>()
-    val entries = JSONObject(output).optJSONArray("entries") ?: return results
-    for (i in 0 until entries.length()) {
-        val entry = entries.optJSONObject(i) ?: continue
-        val id = entry.stringOrNull("id") ?: continue
-        if (!seenIds.add(id)) continue
-        results.add(
-            YoutubeResult(
-                id = id,
-                title = entry.stringOrNull("title") ?: "Sin título",
-                thumbnail = entry.thumbnailUrl(id),
-                uploader = entry.stringOrNull("uploader") ?: entry.stringOrNull("channel"),
-                durationSeconds = entry.optDouble("duration").takeIf { it > 0 }?.toLong(),
-            )
-        )
-    }
-    return results
-}
-
-private fun JSONObject.thumbnailUrl(id: String): String {
-    stringOrNull("thumbnail")?.let { return it }
-    val list = optJSONArray("thumbnails")
-    if (list != null && list.length() > 0) {
-        list.optJSONObject(list.length() - 1)?.stringOrNull("url")?.let { return it }
-    }
-    return "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-}
-
-private fun JSONObject.stringOrNull(key: String): String? =
-    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
 
 private fun formatDuration(totalSeconds: Long): String {
     val hours = totalSeconds / 3600
