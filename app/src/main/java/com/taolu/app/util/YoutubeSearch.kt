@@ -8,6 +8,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.IOException
 import java.io.Serializable
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -33,6 +34,9 @@ data class YoutubeResult(
 /** Una tanda de resultados. [nextPage] es la clave para pedir la siguiente, o null si no hay más. */
 class YoutubePage(val results: ArrayList<YoutubeResult>, val nextPage: String?)
 
+/** Lo que no viene en la búsqueda, tal como lo escribe YouTube: "28 nov 2014". */
+class VideoDetails(val date: String?, val views: String?)
+
 /**
  * Busca videos preguntándole directo a YouTube, sin arrancar yt-dlp. Es la misma consulta que
  * hace yt-dlp por dentro; si YouTube la cambia o la rechaza, se busca con yt-dlp.
@@ -40,7 +44,7 @@ class YoutubePage(val results: ArrayList<YoutubeResult>, val nextPage: String?)
 object YoutubeSearch {
     private const val YT_DLP_RESULTS = 15
 
-    private const val ENDPOINT = "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+    private const val API = "https://www.youtube.com/youtubei/v1/"
     private const val CLIENT_VERSION = "2.20260708.00.00"
     private const val ONLY_VIDEOS = "EgIQAfABAQ=="
     private const val USER_AGENT =
@@ -53,7 +57,8 @@ object YoutubeSearch {
 
     suspend fun search(query: String): YoutubePage {
         val direct = runInterruptible(Dispatchers.IO) {
-            ask(JSONObject().put("query", query).put("params", ONLY_VIDEOS))
+            // Como yt-dlp, en inglés: en otro idioma YouTube puede traducir los títulos
+            ask("search", "en", JSONObject().put("query", query).put("params", ONLY_VIDEOS), ::parsePage)
         }
         // Sin resultados o con error: yt-dlp lo confirma
         if (direct != null && direct.results.isNotEmpty()) return direct
@@ -62,18 +67,23 @@ object YoutubeSearch {
 
     /** La tanda siguiente a una búsqueda, o null si no se pudo traer. */
     suspend fun more(nextPage: String): YoutubePage? = runInterruptible(Dispatchers.IO) {
-        ask(JSONObject().put("continuation", nextPage))
+        ask("search", "en", JSONObject().put("continuation", nextPage), ::parsePage)
     }
 
-    private fun ask(body: JSONObject): YoutubePage? {
+    /** Fecha y vistas en el idioma del celular, o null si no se pudieron traer. */
+    suspend fun details(videoId: String): VideoDetails? = runInterruptible(Dispatchers.IO) {
+        val language = Locale.getDefault().language.let { if (it == "es") "es-419" else it }
+        ask("next", language, JSONObject().put("videoId", videoId), ::parseDetails)
+    }
+
+    private fun <T> ask(action: String, language: String, body: JSONObject, parse: (String) -> T): T? {
         val clientInfo = JSONObject()
             .put("clientName", "WEB")
             .put("clientVersion", CLIENT_VERSION)
-            // Como yt-dlp: en otro idioma YouTube puede traducir los títulos
-            .put("hl", "en")
+            .put("hl", language)
         body.put("context", JSONObject().put("client", clientInfo))
         val request = Request.Builder()
-            .url(ENDPOINT)
+            .url("$API$action?prettyPrint=false")
             .header("User-Agent", USER_AGENT)
             .header("Origin", "https://www.youtube.com")
             .header("X-YouTube-Client-Name", "1")
@@ -82,7 +92,7 @@ object YoutubeSearch {
             .build()
         return try {
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) parsePage(response.body.string()) else null
+                if (response.isSuccessful) parse(response.body.string()) else null
             }
         } catch (e: IOException) {
             null
@@ -117,6 +127,23 @@ object YoutubeSearch {
                 ?.text("token")
         }
         return YoutubePage(results, nextPage)
+    }
+
+    internal fun parseDetails(json: String): VideoDetails? {
+        val info = JSONObject(json)
+            .optJSONObject("contents")
+            ?.optJSONObject("twoColumnWatchNextResults")
+            ?.optJSONObject("results")
+            ?.optJSONObject("results")
+            ?.optJSONArray("contents").objects()
+            .firstNotNullOfOrNull { it.optJSONObject("videoPrimaryInfoRenderer") }
+            ?: return null
+        return VideoDetails(
+            date = info.optJSONObject("dateText").label(),
+            views = info.optJSONObject("viewCount")
+                ?.optJSONObject("videoViewCountRenderer")
+                ?.optJSONObject("viewCount").label(),
+        )
     }
 
     private fun fromVideoRenderer(video: JSONObject): YoutubeResult? {
