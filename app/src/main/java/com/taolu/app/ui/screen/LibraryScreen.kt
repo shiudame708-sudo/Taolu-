@@ -6,28 +6,36 @@ package com.taolu.app.ui.screen
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -52,9 +60,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.junkfood.seal.util.DownloadProgressTracker
 import com.taolu.app.util.RenameUtil
 import com.taolu.app.util.StorageManager
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,9 +75,13 @@ private const val DRIVE_PACKAGE = "com.google.android.apps.docs"
 private data class FileItem(
     val path: String,
     val name: String,
-    val sizeMb: Long,
+    val sizeBytes: Long,
     val lastModified: Long,
 )
+
+// Calidad ya leída de cada video, para no abrir el archivo en cada desplazamiento
+private val qualityCache = ConcurrentHashMap<String, String>()
+private val STANDARD_QUALITIES = listOf(144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
 
 @Composable
 fun LibraryScreen(modifier: Modifier = Modifier) {
@@ -77,6 +92,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     var searchQuery by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf(LibrarySort.NAME_AZ) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var markedPaths by remember { mutableStateOf(emptySet<String>()) }
+    var pendingDelete by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -96,7 +113,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 FileItem(
                     path = f.absolutePath,
                     name = f.name,
-                    sizeMb = f.length() / (1024 * 1024),
+                    sizeBytes = f.length(),
                     lastModified = f.lastModified(),
                 )
             }.orEmpty()
@@ -113,9 +130,50 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             LibrarySort.NAME_ZA -> filtered.sortedByDescending { it.name.lowercase() }
             LibrarySort.NEWEST -> filtered.sortedByDescending { it.lastModified }
             LibrarySort.OLDEST -> filtered.sortedBy { it.lastModified }
-            LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.sizeMb }
-            LibrarySort.SIZE_ASC -> filtered.sortedBy { it.sizeMb }
+            LibrarySort.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
+            LibrarySort.SIZE_ASC -> filtered.sortedBy { it.sizeBytes }
         }
+    }
+
+    // Solo cuentan los que están a la vista: nunca se borra algo oculto por la búsqueda
+    val markedFiles = files.filter { it.path in markedPaths }
+    val selecting = markedFiles.isNotEmpty()
+
+    fun toggleMark(item: FileItem) {
+        markedPaths = if (item.path in markedPaths) markedPaths - item.path else markedPaths + item.path
+    }
+
+    BackHandler(enabled = selecting) { markedPaths = emptySet() }
+
+    fun deleteFiles(targets: List<FileItem>) {
+        scope.launch {
+            val failed = withContext(Dispatchers.IO) {
+                targets.count { target ->
+                    val file = File(target.path)
+                    !file.delete() && file.exists()
+                }
+            }
+            if (failed > 0) {
+                Toast.makeText(context, "No se pudieron borrar: $failed", Toast.LENGTH_SHORT).show()
+            }
+            refreshTick++
+        }
+    }
+
+    if (pendingDelete.isNotEmpty()) {
+        DeleteDialog(
+            tab = selectedTab,
+            files = pendingDelete,
+            // Con archivos marcados siempre se pregunta
+            canStopAsking = !selecting,
+            onDismiss = { pendingDelete = emptyList() },
+            onConfirm = { stopAsking ->
+                if (stopAsking) StorageManager.setAsksBeforeDelete(context, false)
+                deleteFiles(pendingDelete)
+                pendingDelete = emptyList()
+                markedPaths = emptySet()
+            },
+        )
     }
 
     if (renameTarget != null) {
@@ -157,6 +215,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 selected = selectedTab == LibraryTab.AUDIO,
                 onClick = {
                     selectedTab = LibraryTab.AUDIO
+                    markedPaths = emptySet()
                     listState.requestScrollToItem(0)
                 },
                 label = { Text("Audio", style = MaterialTheme.typography.labelLarge) },
@@ -171,6 +230,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 selected = selectedTab == LibraryTab.VIDEO,
                 onClick = {
                     selectedTab = LibraryTab.VIDEO
+                    markedPaths = emptySet()
                     listState.requestScrollToItem(0)
                 },
                 label = { Text("Video", style = MaterialTheme.typography.labelLarge) },
@@ -232,6 +292,20 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        if (files.isNotEmpty()) {
+            SummaryRow(
+                text = if (selecting) {
+                    "${markedFiles.size} de ${files.size} · ${totalSize(markedFiles)}"
+                } else {
+                    "${countLabel(selectedTab, files.size)} · ${totalSize(files)}"
+                },
+                selecting = selecting,
+                onMarkAll = { markedPaths = files.map { it.path }.toSet() },
+                onDelete = { pendingDelete = markedFiles },
+                onClose = { markedPaths = emptySet() },
+            )
+        }
+
         when {
             allFiles == null -> {
                 // Cargando
@@ -265,6 +339,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     ) { item ->
                         FileItemRow(
                             item = item,
+                            showQuality = selectedTab == LibraryTab.VIDEO,
+                            selecting = selecting,
+                            marked = item.path in markedPaths,
+                            onToggleMark = { toggleMark(item) },
                             onOpen = { openFile(context, File(item.path)) },
                             onShare = { shareFile(context, File(item.path)) },
                             // Solo la música va a Drive; en Video el botón comparte directo
@@ -275,8 +353,11 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                             },
                             onRename = { renameTarget = File(item.path) },
                             onDelete = {
-                                File(item.path).delete()
-                                refreshTick++
+                                if (StorageManager.asksBeforeDelete(context)) {
+                                    pendingDelete = listOf(item)
+                                } else {
+                                    deleteFiles(listOf(item))
+                                }
                             },
                         )
                     }
@@ -297,9 +378,72 @@ private enum class LibrarySort(val label: String) {
     SIZE_ASC("Tamaño menor"),
 }
 
+private fun countLabel(tab: LibraryTab, count: Int): String = when (tab) {
+    LibraryTab.AUDIO -> if (count == 1) "1 canción" else "$count canciones"
+    LibraryTab.VIDEO -> if (count == 1) "1 video" else "$count videos"
+}
+
+private fun totalSize(files: List<FileItem>): String =
+    DownloadProgressTracker.formatBytes(files.sumOf { it.sizeBytes })
+
+/** Cantidad y espacio usado; con archivos marcados, también las acciones sobre ellos. */
+@Composable
+private fun SummaryRow(
+    text: String,
+    selecting: Boolean,
+    onMarkAll: () -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(
+        // Alto fijo: así la lista no salta al empezar a marcar
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selecting) {
+            IconButton(onClick = onMarkAll) {
+                Icon(
+                    imageVector = Icons.Rounded.SelectAll,
+                    contentDescription = "Marcar todos",
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = "Borrar marcados",
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Quitar marcas",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileItemRow(
     item: FileItem,
+    showQuality: Boolean,
+    selecting: Boolean,
+    marked: Boolean,
+    onToggleMark: () -> Unit,
     onOpen: () -> Unit,
     onShare: () -> Unit,
     onUploadToDrive: (() -> Unit)?,
@@ -307,13 +451,27 @@ private fun FileItemRow(
     onDelete: () -> Unit,
 ) {
     var shareMenuExpanded by remember { mutableStateOf(false) }
+    val quality by produceState(
+        initialValue = qualityCache[qualityKey(item)].orEmpty(),
+        item,
+        showQuality,
+    ) {
+        value = if (showQuality) withContext(Dispatchers.IO) { videoQuality(item) } else ""
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .combinedClickable(
+                onLongClick = onToggleMark,
+                onClick = if (selecting) onToggleMark else onOpen,
+            ),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (marked) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
     ) {
         Row(
             modifier = Modifier
@@ -331,59 +489,162 @@ private fun FileItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${item.sizeMb} MB",
+                    text = listOf(quality, DownloadProgressTracker.formatBytes(item.sizeBytes))
+                        .filter { it.isNotEmpty() }
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onRename) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "Renombrar",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Box {
-                IconButton(
-                    onClick = {
-                        if (onUploadToDrive != null) shareMenuExpanded = true else onShare()
-                    },
-                ) {
+            if (selecting) {
+                Checkbox(checked = marked, onCheckedChange = { onToggleMark() })
+            } else {
+                IconButton(onClick = onRename) {
                     Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Compartir",
-                        tint = MaterialTheme.colorScheme.secondary,
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Renombrar",
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                DropdownMenu(
-                    expanded = shareMenuExpanded,
-                    onDismissRequest = { shareMenuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Subir a Drive") },
+                Box {
+                    IconButton(
                         onClick = {
-                            shareMenuExpanded = false
-                            onUploadToDrive?.invoke()
+                            if (onUploadToDrive != null) shareMenuExpanded = true else onShare()
                         },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Compartir") },
-                        onClick = {
-                            shareMenuExpanded = false
-                            onShare()
-                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Compartir",
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = shareMenuExpanded,
+                        onDismissRequest = { shareMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Subir a Drive") },
+                            onClick = {
+                                shareMenuExpanded = false
+                                onUploadToDrive?.invoke()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Compartir") },
+                            onClick = {
+                                shareMenuExpanded = false
+                                onShare()
+                            },
+                        )
+                    }
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = "Borrar",
+                        tint = MaterialTheme.colorScheme.error,
                     )
                 }
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = "Borrar",
-                    tint = MaterialTheme.colorScheme.error,
-                )
             }
         }
     }
+}
+
+private fun qualityKey(item: FileItem): String = "${item.path}|${item.lastModified}"
+
+/** "1080p" según el tamaño real de la imagen, o vacío si el archivo no se puede leer. */
+private fun videoQuality(item: FileItem): String =
+    qualityCache.getOrPut(qualityKey(item)) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(item.path)
+            val width = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val height = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            if (width == null || height == null) "" else qualityLabel(width, height)
+        } catch (e: RuntimeException) {
+            ""
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+/** Como lo llama YouTube: un video panorámico de 1920x800 también es "1080p". */
+private fun qualityLabel(width: Int, height: Int): String {
+    val lines = maxOf(minOf(width, height), maxOf(width, height) * 9 / 16)
+    val standard = STANDARD_QUALITIES.firstOrNull { abs(it - lines) <= it / 20 }
+    return "${standard ?: lines}p"
+}
+
+@Composable
+private fun DeleteDialog(
+    tab: LibraryTab,
+    files: List<FileItem>,
+    canStopAsking: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (stopAsking: Boolean) -> Unit,
+) {
+    var stopAsking by remember { mutableStateOf(false) }
+    val single = files.singleOrNull()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                when {
+                    single == null -> "¿Borrar ${countLabel(tab, files.size)}?"
+                    tab == LibraryTab.AUDIO -> "¿Borrar esta canción?"
+                    else -> "¿Borrar este video?"
+                },
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (single != null) {
+                    Text(text = single.name, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                Text("Se liberan ${totalSize(files)}. No se puede deshacer.")
+                if (canStopAsking) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { stopAsking = !stopAsking },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = stopAsking, onCheckedChange = { stopAsking = it })
+                        Text("No volver a preguntar")
+                    }
+                    if (stopAsking) {
+                        Text(
+                            text = "Puedes volver a activarlo en Ajustes.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(stopAsking) },
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("Borrar")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text("Cancelar")
+            }
+        },
+    )
 }
 
 @Composable
