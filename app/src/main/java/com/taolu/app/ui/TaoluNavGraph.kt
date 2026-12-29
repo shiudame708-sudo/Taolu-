@@ -4,8 +4,6 @@
  */
 package com.taolu.app.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,7 +25,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,6 +40,7 @@ import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.taolu.app.ui.screen.HomeScreen
 import com.taolu.app.ui.screen.LibraryScreen
+import com.taolu.app.ui.screen.QueueScreen
 import com.taolu.app.ui.screen.SearchScreen
 import com.taolu.app.ui.screen.SettingsScreen
 
@@ -165,22 +163,9 @@ fun TaoluNavGraph() {
             }
             composable(TaoluRoute.Library.route) { LibraryScreen() }
             composable(TaoluRoute.Settings.route) { SettingsScreen() }
-            composable(TaoluRoute.Queue.route) { PlaceholderScreen("Queue / Downloads") }
+            composable(TaoluRoute.Queue.route) {
+                QueueScreen(viewModel = downloadViewModel)
+            }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(name: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.titleMedium,
-        )
     }
 }
