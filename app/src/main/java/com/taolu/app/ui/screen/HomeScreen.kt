@@ -66,6 +66,7 @@ import kotlinx.coroutines.runInterruptible
 import org.json.JSONObject
 
 private const val MAX_RESULTS = 15
+private const val SEARCH_CACHE_TTL_MS = 20 * 60 * 1000L // 20 minutos
 
 private data class YoutubeResult(
     val id: String,
@@ -74,6 +75,14 @@ private data class YoutubeResult(
     val uploader: String?,
     val durationSeconds: Long?,
 ) : Serializable
+
+private data class SearchCacheEntry(
+    val results: ArrayList<YoutubeResult>,
+    val timestampMs: Long,
+)
+
+// Caché en memoria, por proceso. No sobrevive a reinicios de la app (es intencional).
+private val searchCache = mutableMapOf<String, SearchCacheEntry>()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,24 +101,41 @@ fun HomeScreen(
     var isLoading by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var selected by remember { mutableStateOf<YoutubeResult?>(null) }
+    var lastQuery by remember { mutableStateOf("") }
 
     fun search() {
         val text = query.trim()
         if (text.isEmpty()) return
         focusManager.clearFocus()
         searchJob?.cancel()
-        isLoading = true
         errorMessage = null
+
+        val cached = searchCache[text.lowercase()]
+        val now = System.currentTimeMillis()
+        if (cached != null && (now - cached.timestampMs) < SEARCH_CACHE_TTL_MS) {
+            results = cached.results
+            lastQuery = text
+            return
+        }
+
+        isLoading = true
         searchJob = scope.launch {
             try {
                 val found = searchYoutube(text)
                 listState.requestScrollToItem(0)
                 results = found
+                lastQuery = text
+                searchCache[text.lowercase()] = SearchCacheEntry(found, System.currentTimeMillis())
                 isLoading = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = e.toUserMessage()
+                val msg = e.message ?: ""
+                errorMessage = if (isRateLimitMessage(msg)) {
+                    "YouTube bloqueó temporalmente la búsqueda (429). Espera unos minutos."
+                } else {
+                    e.toUserMessage()
+                }
                 isLoading = false
             }
         }
@@ -134,14 +160,14 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Buscar en YouTube") },
             trailingIcon = {
-                IconButton(onClick = { search() }, enabled = query.isNotBlank()) {
+                IconButton(onClick = { search() }, enabled = query.isNotBlank() && !isLoading) {
                     Icon(Icons.Rounded.Search, contentDescription = "Buscar")
                 }
             },
             singleLine = true,
             shape = MaterialTheme.shapes.large,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { search() }),
+            keyboardActions = KeyboardActions(onSearch = { if (!isLoading) search() }),
         )
         Spacer(Modifier.height(12.dp))
 
@@ -152,7 +178,7 @@ fun HomeScreen(
             currentError != null ->
                 CenteredMessage(currentError, color = MaterialTheme.colorScheme.error)
             currentResults == null -> CenteredMessage("Busca un video o una canción")
-            currentResults.isEmpty() -> CenteredMessage("Sin resultados")
+            currentResults.isEmpty() -> CenteredMessage("Sin resultados para \"$lastQuery\"")
             else ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -348,4 +374,12 @@ private fun formatDuration(totalSeconds: Long): String {
 private fun Exception.toUserMessage(): String {
     val detail = message?.lines()?.lastOrNull { it.isNotBlank() }?.trim()
     return if (detail == null) "No se pudo buscar" else "No se pudo buscar.\n$detail"
+}
+
+private fun isRateLimitMessage(message: String): Boolean {
+    val lower = message.lowercase()
+    return lower.contains("http error 429") ||
+        lower.contains("429: too many requests") ||
+        lower.contains("rate-limited") ||
+        lower.contains("rate limited")
 }
