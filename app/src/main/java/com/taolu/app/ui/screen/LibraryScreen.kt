@@ -4,8 +4,10 @@
  */
 package com.taolu.app.ui.screen
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,8 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val DRIVE_PACKAGE = "com.google.android.apps.docs"
 
 private data class FileItem(
     val path: String,
@@ -263,6 +267,12 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                             item = item,
                             onOpen = { openFile(context, File(item.path)) },
                             onShare = { shareFile(context, File(item.path)) },
+                            // Solo la música va a Drive; en Video el botón comparte directo
+                            onUploadToDrive = if (selectedTab == LibraryTab.AUDIO) {
+                                { uploadToDrive(context, File(item.path)) }
+                            } else {
+                                null
+                            },
                             onRename = { renameTarget = File(item.path) },
                             onDelete = {
                                 File(item.path).delete()
@@ -292,9 +302,12 @@ private fun FileItemRow(
     item: FileItem,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onUploadToDrive: (() -> Unit)?,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var shareMenuExpanded by remember { mutableStateOf(false) }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -330,12 +343,37 @@ private fun FileItemRow(
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            IconButton(onClick = onShare) {
-                Icon(
-                    imageVector = Icons.Rounded.Share,
-                    contentDescription = "Compartir",
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
+            Box {
+                IconButton(
+                    onClick = {
+                        if (onUploadToDrive != null) shareMenuExpanded = true else onShare()
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Compartir",
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                DropdownMenu(
+                    expanded = shareMenuExpanded,
+                    onDismissRequest = { shareMenuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Subir a Drive") },
+                        onClick = {
+                            shareMenuExpanded = false
+                            onUploadToDrive?.invoke()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Compartir") },
+                        onClick = {
+                            shareMenuExpanded = false
+                            onShare()
+                        },
+                    )
+                }
             }
             IconButton(onClick = onDelete) {
                 Icon(
@@ -410,7 +448,20 @@ private fun openFile(context: android.content.Context, file: File) {
 }
 
 private fun shareFile(context: android.content.Context, file: File) {
-    val uri = fileToUri(context, file)
+    context.startActivity(Intent.createChooser(buildSendIntent(context, file), "Compartir"))
+}
+
+/** Abre la pantalla de subida de la app de Drive, donde se elige la carpeta. */
+private fun uploadToDrive(context: android.content.Context, file: File) {
+    val intent = buildSendIntent(context, file).setPackage(DRIVE_PACKAGE)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "No encontré la app de Google Drive", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun buildSendIntent(context: android.content.Context, file: File): Intent {
     val mime = when (file.extension.lowercase()) {
         "mp4" -> "video/mp4"
         "opus" -> "audio/ogg"
@@ -418,12 +469,11 @@ private fun shareFile(context: android.content.Context, file: File) {
         "mp3" -> "audio/mpeg"
         else -> "*/*"
     }
-    val intent = Intent(Intent.ACTION_SEND).apply {
+    return Intent(Intent.ACTION_SEND).apply {
         type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_STREAM, fileToUri(context, file))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Compartir"))
 }
 
 private fun fileToUri(context: android.content.Context, file: File): Uri {
