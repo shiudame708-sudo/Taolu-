@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">Oval des aktiven Tabs</string>
     <string name="taolu_part_tabs">Andere Tabs</string>
     <string name="taolu_part_buttons">Schaltflächen</string>
+    <string name="taolu_part_buttons_text">Text der Schaltflächen</string>
+    <string name="taolu_part_audio_text">Text der Audio-Schaltfläche</string>
+    <string name="taolu_part_queue_box">Feld der Warteschlange</string>
+    <string name="taolu_part_queue_arrows">Pfeile der Warteschlange</string>
     <string name="taolu_part_audio_button">Audio-Schaltfläche</string>
     <string name="taolu_part_icons">Symbole</string>
     <string name="taolu_part_edit">Stift</string>

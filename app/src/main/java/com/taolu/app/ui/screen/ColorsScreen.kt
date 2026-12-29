@@ -53,9 +53,7 @@ import com.taolu.app.ui.component.TaoluCard
 import com.taolu.app.ui.theme.ColorPart
 import com.taolu.app.ui.theme.ColorTheme
 import com.taolu.app.ui.theme.ColorThemes
-import com.taolu.app.ui.theme.Finish
 import com.taolu.app.ui.theme.TaoluColors
-import com.taolu.app.ui.theme.labelOnMetal
 import com.taolu.app.ui.theme.metallic
 import com.taolu.app.ui.theme.paintedBackground
 import com.taolu.app.ui.theme.textOn
@@ -271,13 +269,13 @@ private fun ColorsPreview() {
             PreviewButton(
                 label = stringResource(R.string.taolu_video),
                 part = ColorPart.BUTTONS,
-                flatLabelColor = MaterialTheme.colorScheme.onPrimary,
+                textPart = ColorPart.BUTTONS_TEXT,
                 modifier = Modifier.weight(1f),
             )
             PreviewButton(
                 label = stringResource(R.string.taolu_audio),
                 part = ColorPart.AUDIO_BUTTON,
-                flatLabelColor = MaterialTheme.colorScheme.onSecondary,
+                textPart = ColorPart.AUDIO_TEXT,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -331,7 +329,7 @@ private fun PreviewIcon(icon: ImageVector, part: ColorPart) {
 private fun PreviewButton(
     label: String,
     part: ColorPart,
-    flatLabelColor: Color,
+    textPart: ColorPart,
     modifier: Modifier,
 ) {
     Box(
@@ -340,8 +338,9 @@ private fun PreviewButton(
     ) {
         Text(
             text = label,
+            modifier = Modifier.metallic(textPart),
             style = MaterialTheme.typography.labelLarge,
-            color = if (TaoluColors.finishOf(part) == Finish.FLAT) flatLabelColor else labelOnMetal(part),
+            color = TaoluColors.of(textPart),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

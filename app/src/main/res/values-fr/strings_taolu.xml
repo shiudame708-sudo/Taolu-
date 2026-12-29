@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">Ovale de l’onglet actif</string>
     <string name="taolu_part_tabs">Autres onglets</string>
     <string name="taolu_part_buttons">Boutons</string>
+    <string name="taolu_part_buttons_text">Texte des boutons</string>
+    <string name="taolu_part_audio_text">Texte du bouton audio</string>
+    <string name="taolu_part_queue_box">Cadre de la file d’attente</string>
+    <string name="taolu_part_queue_arrows">Flèches de la file d’attente</string>
     <string name="taolu_part_audio_button">Bouton audio</string>
     <string name="taolu_part_icons">Icônes</string>
     <string name="taolu_part_edit">Crayon</string>

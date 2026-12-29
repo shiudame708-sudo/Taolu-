@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">Oval da aba ativa</string>
     <string name="taolu_part_tabs">Outras abas</string>
     <string name="taolu_part_buttons">Botões</string>
+    <string name="taolu_part_buttons_text">Texto dos botões</string>
+    <string name="taolu_part_audio_text">Texto do botão de áudio</string>
+    <string name="taolu_part_queue_box">Quadro da fila de downloads</string>
+    <string name="taolu_part_queue_arrows">Setas da fila de downloads</string>
     <string name="taolu_part_audio_button">Botão de áudio</string>
     <string name="taolu_part_icons">Ícones</string>
     <string name="taolu_part_edit">Lápis</string>

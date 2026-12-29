@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.toArgb
 import com.junkfood.seal.R
 
 /**
- * Cada parte de la app que se puede pintar. Con [default] null, el color se calcula para que
- * se lea sobre lo que tenga detrás.
+ * Cada parte de la app que se puede pintar. Con [default] null, mientras no se elija uno, el
+ * color sale de otras partes: ver [TaoluColors.of].
  */
 enum class ColorPart(@StringRes val labelRes: Int, val default: Color?) {
     BACKGROUND(R.string.taolu_part_background, DarkBackground),
@@ -33,8 +33,12 @@ enum class ColorPart(@StringRes val labelRes: Int, val default: Color?) {
     TAB_PILL(R.string.taolu_part_tab_pill, Color(0xFF4A0A0A)),
     TABS(R.string.taolu_part_tabs, null),
     BUTTONS(R.string.taolu_part_buttons, NeonRedPrimaryDark),
+    BUTTONS_TEXT(R.string.taolu_part_buttons_text, null),
     AUDIO_BUTTON(R.string.taolu_part_audio_button, NeonBlueSecondaryDark),
+    AUDIO_TEXT(R.string.taolu_part_audio_text, null),
     ICONS(R.string.taolu_part_icons, NeonBlueSecondaryDark),
+    QUEUE_BOX(R.string.taolu_part_queue_box, null),
+    QUEUE_ARROWS(R.string.taolu_part_queue_arrows, null),
     EDIT(R.string.taolu_part_edit, NeonRedPrimaryDark),
     DELETE(R.string.taolu_part_delete, NeonRedAccentDark),
     DETAILS(R.string.taolu_part_details, NeonBlueSecondaryDark),
@@ -50,7 +54,7 @@ object TaoluColors {
     var custom by mutableStateOf<Map<ColorPart, Color>>(emptyMap())
         private set
 
-    /** Solo las partes con brillo metálico. */
+    /** Solo las partes a las que se les eligió acabado. */
     var finishes by mutableStateOf<Map<ColorPart, Finish>>(emptyMap())
         private set
 
@@ -65,9 +69,7 @@ object TaoluColors {
             .filter { saved.contains(it.name) }
             .associateWith { Color(saved.getInt(it.name, 0)) }
         finishes = ColorPart.entries.mapNotNull { part ->
-            Finish.entries.getOrNull(saved.getInt(finishKey(part), 0))
-                ?.takeIf { it != Finish.FLAT }
-                ?.let { part to it }
+            Finish.entries.getOrNull(saved.getInt(finishKey(part), -1))?.let { part to it }
         }.toMap()
     }
 
@@ -76,8 +78,8 @@ object TaoluColors {
         custom = if (color == null) custom - part else custom + (part to color)
     }
 
-    fun previewFinish(part: ColorPart, finish: Finish) {
-        finishes = if (finish == Finish.FLAT) finishes - part else finishes + (part to finish)
+    fun previewFinish(part: ColorPart, finish: Finish?) {
+        finishes = if (finish == null) finishes - part else finishes + (part to finish)
     }
 
     private fun finishKey(part: ColorPart) = "${part.name}_finish"
@@ -96,14 +98,39 @@ object TaoluColors {
         save(context)
     }
 
-    fun isUsing(theme: ColorTheme): Boolean = custom == theme.colors && finishes == theme.finishes
+    fun isUsing(theme: ColorTheme): Boolean = 
+        custom == theme.colors && finishes.filterValues { it != Finish.FLAT } == theme.finishes
 
-    fun finishOf(part: ColorPart): Finish = finishes[part] ?: Finish.FLAT
+    fun finishOf(part: ColorPart): Finish = finishes[part] ?: when (part) {
+        ColorPart.QUEUE_ARROWS -> finishOf(ColorPart.ICONS)
+        else -> Finish.FLAT
+    }
 
     fun of(part: ColorPart): Color = custom[part] ?: part.default ?: when (part) {
         ColorPart.TABS -> mutedTextOn(of(ColorPart.BAR))
+        ColorPart.BUTTONS_TEXT -> labelFor(ColorPart.BUTTONS, factory = Color.White)
+        ColorPart.AUDIO_TEXT -> labelFor(ColorPart.AUDIO_BUTTON, factory = Color(0xFF001F24))
+        ColorPart.QUEUE_BOX -> softAudio()
+        ColorPart.QUEUE_ARROWS -> of(ColorPart.ICONS)
         else -> textOn(of(ColorPart.BACKGROUND))
     }
+
+    private fun labelFor(button: ColorPart, factory: Color): Color = when {
+        finishOf(button) != Finish.FLAT -> labelOnMetal(button)
+        button in custom -> labelOn(of(button))
+        else -> factory
+    }
+
+    private fun softAudio(): Color =
+        if (ColorPart.AUDIO_BUTTON in custom) {
+            lerp(of(ColorPart.AUDIO_BUTTON), of(ColorPart.BACKGROUND), 0.65f)
+        } else {
+            DefaultAudioSoft
+        }
+
+    /** El color elegido para las letras de un botón, si también se lee en su versión apagada. */
+    private fun chosenLabel(text: ColorPart, soft: Color): Color? =
+        custom[text]?.takeIf { contrast(it, soft) >= 3f }
 
     internal fun scheme(): ColorScheme {
         val background = of(ColorPart.BACKGROUND)
@@ -116,16 +143,18 @@ object TaoluColors {
         val ownAudio = ColorPart.AUDIO_BUTTON in custom
         val ownWindows = ColorPart.WINDOWS in custom
         val buttonsSoft = if (ownButtons) lerp(buttons, background, 0.65f) else Color(0xFF4A0A0A)
-        val audioSoft = if (ownAudio) lerp(audio, background, 0.65f) else DefaultAudioSoft
+        val audioSoft = softAudio()
         val base = darkColorScheme(
             primary = buttons,
-            onPrimary = if (ownButtons) labelOn(buttons) else Color.White,
+            onPrimary = of(ColorPart.BUTTONS_TEXT),
             primaryContainer = buttonsSoft,
-            onPrimaryContainer = if (ownButtons) textOn(buttonsSoft) else Color(0xFFFFB3B8),
+            onPrimaryContainer = chosenLabel(ColorPart.BUTTONS_TEXT, buttonsSoft)
+                ?: if (ownButtons) textOn(buttonsSoft) else Color(0xFFFFB3B8),
             secondary = audio,
-            onSecondary = if (ownAudio) labelOn(audio) else Color(0xFF001F24),
+            onSecondary = of(ColorPart.AUDIO_TEXT),
             secondaryContainer = audioSoft,
-            onSecondaryContainer = if (ownAudio) textOn(audioSoft) else Color(0xFFB3EFFF),
+            onSecondaryContainer = chosenLabel(ColorPart.AUDIO_TEXT, audioSoft)
+                ?: if (ownAudio) textOn(audioSoft) else Color(0xFFB3EFFF),
             tertiary = NeonBlueAccentDark,
             background = background,
             surface = bar,

@@ -143,6 +143,10 @@
     <string name="taolu_part_tab_pill">Active tab oval</string>
     <string name="taolu_part_tabs">Other tabs</string>
     <string name="taolu_part_buttons">Buttons</string>
+    <string name="taolu_part_buttons_text">Button text</string>
+    <string name="taolu_part_audio_text">Audio button text</string>
+    <string name="taolu_part_queue_box">Download queue box</string>
+    <string name="taolu_part_queue_arrows">Download queue arrows</string>
     <string name="taolu_part_audio_button">Audio button</string>
     <string name="taolu_part_icons">Icons</string>
     <string name="taolu_part_edit">Pencil</string>

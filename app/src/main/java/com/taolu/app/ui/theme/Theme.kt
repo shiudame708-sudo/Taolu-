@@ -28,7 +28,8 @@ fun TaoluTheme(
 ) {
     val view = LocalView.current
     TaoluColors.load(view.context)
-    val colorScheme = remember(TaoluColors.custom) { TaoluColors.scheme() }
+    val colorScheme =
+        remember(TaoluColors.custom, TaoluColors.finishes) { TaoluColors.scheme() }
 
     if (!view.isInEditMode) {
         SideEffect {

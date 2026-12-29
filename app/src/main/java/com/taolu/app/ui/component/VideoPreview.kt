@@ -52,9 +52,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import com.junkfood.seal.R
 import com.taolu.app.ui.theme.ColorPart
-import com.taolu.app.ui.theme.Finish
 import com.taolu.app.ui.theme.TaoluColors
-import com.taolu.app.ui.theme.labelOnMetal
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.ui.theme.paintedBackground
 
 /** Miniatura con ▶. El reproductor de YouTube solo se carga al tocarla. */
@@ -80,7 +79,6 @@ internal fun VideoPreview(videoId: String, thumbnail: String, modifier: Modifier
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clickable { isPlaying = true },
             )
-            val isFlat = TaoluColors.finishOf(ColorPart.BUTTONS) == Finish.FLAT
             Icon(
                 Icons.Rounded.PlayArrow,
                 contentDescription = stringResource(R.string.taolu_play_video),
@@ -88,13 +86,9 @@ internal fun VideoPreview(videoId: String, thumbnail: String, modifier: Modifier
                     Modifier.paintedBackground(ColorPart.BUTTONS, CircleShape)
                         .clickable { isPlaying = true }
                         .padding(8.dp)
-                        .size(36.dp),
-                tint =
-                    if (isFlat) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        labelOnMetal(ColorPart.BUTTONS)
-                    },
+                        .size(36.dp)
+                        .metallic(ColorPart.BUTTONS_TEXT),
+                tint = TaoluColors.of(ColorPart.BUTTONS_TEXT),
             )
         }
     }

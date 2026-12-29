@@ -26,6 +26,7 @@ import com.taolu.app.ui.theme.ColorPart
 import com.taolu.app.ui.theme.Finish
 import com.taolu.app.ui.theme.TaoluColors
 import com.taolu.app.ui.theme.labelOnMetal
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.ui.theme.paintedBackground
 
 /** Botón con el color de [part] y, si se eligió, su acabado metálico. */
@@ -38,7 +39,26 @@ internal fun TaoluButton(
     part: ColorPart = ColorPart.BUTTONS,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (TaoluColors.finishOf(part) == Finish.FLAT) {
+    val isFlat = TaoluColors.finishOf(part) == Finish.FLAT
+    val textPart = when (part) {
+        ColorPart.BUTTONS -> ColorPart.BUTTONS_TEXT
+        ColorPart.AUDIO_BUTTON -> ColorPart.AUDIO_TEXT
+        else -> null
+    }
+    val textColor = when {
+        textPart != null -> TaoluColors.of(textPart)
+        isFlat -> MaterialTheme.colorScheme.onError
+        else -> labelOnMetal(part)
+    }
+    val label: @Composable () -> Unit = {
+        Row(
+            modifier = if (textPart == null) Modifier else Modifier.metallic(textPart),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+
+    if (isFlat) {
         Button(
             onClick = onClick,
             modifier = modifier,
@@ -46,14 +66,11 @@ internal fun TaoluButton(
             shape = shape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = TaoluColors.of(part),
-                contentColor = when (part) {
-                    ColorPart.AUDIO_BUTTON -> MaterialTheme.colorScheme.onSecondary
-                    ColorPart.DELETE -> MaterialTheme.colorScheme.onError
-                    else -> MaterialTheme.colorScheme.onPrimary
-                },
+                contentColor = textColor,
             ),
-            content = content,
-        )
+        ) {
+            label()
+        }
         return
     }
     // El botón de Material solo admite un color de fondo, no un degradado
@@ -71,8 +88,8 @@ internal fun TaoluButton(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CompositionLocalProvider(LocalContentColor provides labelOnMetal(part)) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        CompositionLocalProvider(LocalContentColor provides textColor) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { label() }
         }
     }
 }

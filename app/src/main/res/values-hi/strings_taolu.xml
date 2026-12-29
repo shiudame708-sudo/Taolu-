@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">चालू टैब का घेरा</string>
     <string name="taolu_part_tabs">बाकी टैब</string>
     <string name="taolu_part_buttons">बटन</string>
+    <string name="taolu_part_buttons_text">बटन का टेक्स्ट</string>
+    <string name="taolu_part_audio_text">ऑडियो बटन का टेक्स्ट</string>
+    <string name="taolu_part_queue_box">डाउनलोड कतार का बॉक्स</string>
+    <string name="taolu_part_queue_arrows">डाउनलोड कतार के तीर</string>
     <string name="taolu_part_audio_button">ऑडियो बटन</string>
     <string name="taolu_part_icons">आइकन</string>
     <string name="taolu_part_edit">पेंसिल</string>

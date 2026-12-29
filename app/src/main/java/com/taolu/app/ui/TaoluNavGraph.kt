@@ -5,6 +5,7 @@
 package com.taolu.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -26,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -50,6 +53,7 @@ import com.taolu.app.ui.theme.Finish
 import com.taolu.app.ui.theme.TaoluColors
 import com.taolu.app.ui.theme.metallic
 import com.taolu.app.ui.theme.metallicPill
+import com.taolu.app.ui.theme.paintedBackground
 
 sealed class TaoluRoute(
     val route: String,
@@ -69,6 +73,8 @@ private val bottomNavItems = listOf(
     TaoluRoute.Library,
     TaoluRoute.Settings,
 )
+
+private val QueueShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,14 +107,24 @@ fun TaoluNavGraph() {
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = QueueShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.Transparent,
+                        ),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapVert,
-                            contentDescription = stringResource(R.string.action_queue),
-                            modifier = Modifier.metallic(ColorPart.ICONS),
-                            tint = TaoluColors.of(ColorPart.ICONS),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .paintedBackground(ColorPart.QUEUE_BOX, QueueShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(R.string.action_queue),
+                                modifier = Modifier.metallic(ColorPart.QUEUE_ARROWS),
+                                tint = TaoluColors.of(ColorPart.QUEUE_ARROWS),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

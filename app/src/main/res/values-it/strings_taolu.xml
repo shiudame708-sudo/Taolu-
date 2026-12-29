@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">Ovale della scheda attiva</string>
     <string name="taolu_part_tabs">Altre schede</string>
     <string name="taolu_part_buttons">Pulsanti</string>
+    <string name="taolu_part_buttons_text">Testo dei pulsanti</string>
+    <string name="taolu_part_audio_text">Testo del pulsante audio</string>
+    <string name="taolu_part_queue_box">Riquadro della coda di download</string>
+    <string name="taolu_part_queue_arrows">Frecce della coda di download</string>
     <string name="taolu_part_audio_button">Pulsante audio</string>
     <string name="taolu_part_icons">Icone</string>
     <string name="taolu_part_edit">Matita</string>

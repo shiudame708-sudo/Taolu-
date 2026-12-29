@@ -114,7 +114,7 @@ internal fun ColorPickerSheet(part: ColorPart, onDismiss: () -> Unit) {
                 TextButton(
                     onClick = {
                         TaoluColors.preview(part, null)
-                        TaoluColors.previewFinish(part, Finish.FLAT)
+                        TaoluColors.previewFinish(part, null)
                         picked = TaoluColors.of(part).toWheelColor()
                     },
                 ) {

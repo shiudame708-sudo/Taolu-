@@ -149,6 +149,10 @@
     <string name="taolu_part_tab_pill">選択中のタブの楕円</string>
     <string name="taolu_part_tabs">その他のタブ</string>
     <string name="taolu_part_buttons">ボタン</string>
+    <string name="taolu_part_buttons_text">ボタンの文字</string>
+    <string name="taolu_part_audio_text">オーディオのボタンの文字</string>
+    <string name="taolu_part_queue_box">ダウンロードキューの枠</string>
+    <string name="taolu_part_queue_arrows">ダウンロードキューの矢印</string>
     <string name="taolu_part_audio_button">オーディオのボタン</string>
     <string name="taolu_part_icons">アイコン</string>
     <string name="taolu_part_edit">鉛筆</string>
