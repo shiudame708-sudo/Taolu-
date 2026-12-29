@@ -18,6 +18,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,15 @@ object SequentialDownloadEngine {
         val error: String? = null,
     )
 
+    // 429 (rate limit) backoff: 1, 3, 10 min
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
+    // Bot check backoff: 3, 10, 30 min
+    private val BOT_CHECK_RETRY_DELAYS_MS = longArrayOf(180_000L, 600_000L, 1_800_000L)
+
+    // Contador de descargas desde el último bot check (para el delay progresivo)
+    private val downloadsSinceBotCheck = AtomicInteger(0)
+    // Timestamp del último bot check (para el delay de 60-90 s durante 30 min)
+    @Volatile private var lastBotCheckAtMs: Long = 0L
 
     fun enqueue(
         context: Context,
@@ -178,15 +187,12 @@ object SequentialDownloadEngine {
                     while (true) {
                         val next = queue.poll() ?: break
                         syncQueue()
-                        val rateLimited = runItem(context, next)
-                        if (rateLimited) {
-                            // La cola se queda pausada: lo que había en queue se conserva,
-                            // pero no seguimos hasta que el usuario reintente o se reanude.
+                        val stopQueue = runItem(context, next)
+                        if (stopQueue) {
                             break
                         }
-                        // Pausa aleatoria entre descargas (solo si hay otra en cola)
                         if (queue.isNotEmpty()) {
-                            val sleepMs = Random.nextLong(5_000L, 10_000L)
+                            val sleepMs = computeDelayBetweenDownloadsMs()
                             delay(sleepMs)
                         }
                     }
@@ -202,19 +208,34 @@ object SequentialDownloadEngine {
         }
     }
 
+    /**
+     * Delay progresivo entre descargas:
+     * - Si el bot check fue reciente (< 30 min), 60-90 s.
+     * - Si no, 5-10 s para las 2 primeras descargas desde el último bot check,
+     *   20-40 s desde la tercera.
+     */
+    private fun computeDelayBetweenDownloadsMs(): Long {
+        val now = System.currentTimeMillis()
+        val withinBotCheckCooldown = (now - lastBotCheckAtMs) < 30 * 60 * 1000L
+        if (withinBotCheckCooldown) {
+            return Random.nextLong(60_000L, 90_000L)
+        }
+        val count = downloadsSinceBotCheck.get()
+        return if (count < 2) {
+            Random.nextLong(5_000L, 10_000L)
+        } else {
+            Random.nextLong(20_000L, 40_000L)
+        }
+    }
+
     private fun extractYouTubeVideoId(url: String): String? {
         val regex = Regex("(?:v=|youtu\\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})")
         return regex.find(url)?.groupValues?.get(1)
     }
 
-    /**
-     * Ejecuta un item. Devuelve true si la descarga quedó "rate-limited" (429) y la cola debe
-     * detenerse (ya se reintentó 3 veces con backoff y sigue bloqueada).
-     * Lanza excepción si el rate-limit es transitorio (se reintenta dentro del backoff y
-     * no se debe continuar con la siguiente hasta que pase).
-     */
     private suspend fun runItem(context: Context, item: JobItem): Boolean {
         var attempt = 0
+        var botCheckAttempt = 0
         while (true) {
             val notifId = item.id.hashCode()
             val outDir = File(item.outputDirPath).apply { mkdirs() }
@@ -296,11 +317,21 @@ object SequentialDownloadEngine {
                     scanNewFiles(context, outDir, filesBefore)
                     NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
                     _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
+                    downloadsSinceBotCheck.incrementAndGet()
                     return false
                 } else {
                     val msg = res.out ?: "Exit code ${res.exitCode}"
+                    if (isBotCheck(msg)) {
+                        val action = handleBotCheck(context, item, notifId, botCheckAttempt)
+                        if (action == RateLimitAction.RETRY) {
+                            botCheckAttempt++
+                            continue
+                        }
+                        _activeJob.value = current.copy(status = Status.FAILED, error = botCheckErrorMessage(botCheckAttempt))
+                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                        return true
+                    }
                     if (isRateLimited(msg)) {
-                        // 429 detectado en la salida (menos común que en excepción, pero por si acaso)
                         val handled = handleRateLimit(context, item, notifId, attempt)
                         if (handled == RateLimitAction.RETRY) {
                             attempt++
@@ -320,6 +351,16 @@ object SequentialDownloadEngine {
                     queue.add(current.copy(status = Status.QUEUED))
                     syncQueue()
                     return false
+                }
+                if (isBotCheck(msg)) {
+                    val action = handleBotCheck(context, item, notifId, botCheckAttempt)
+                    if (action == RateLimitAction.RETRY) {
+                        botCheckAttempt++
+                        continue
+                    }
+                    _activeJob.value = current.copy(status = Status.FAILED, error = botCheckErrorMessage(botCheckAttempt))
+                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                    return true
                 }
                 if (isRateLimited(msg)) {
                     val handled = handleRateLimit(context, item, notifId, attempt)
@@ -348,6 +389,12 @@ object SequentialDownloadEngine {
             lower.contains("rate limited")
     }
 
+    private fun isBotCheck(message: String): Boolean {
+        val lower = message.lowercase()
+        return lower.contains("not a bot") ||
+            lower.contains("sign in to confirm")
+    }
+
     private suspend fun handleRateLimit(
         context: Context,
         item: JobItem,
@@ -356,7 +403,9 @@ object SequentialDownloadEngine {
     ): RateLimitAction {
         if (attempt >= RATE_LIMIT_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
-        val waitMs = RATE_LIMIT_RETRY_DELAYS_MS[attempt]
+        val base = RATE_LIMIT_RETRY_DELAYS_MS[attempt]
+        val jitter = (base * 0.2).toLong()
+        val waitMs = base + Random.nextLong(-jitter, jitter + 1)
         val waitMinutes = waitMs / 60_000L
         val message = "YouTube bloqueó temporalmente (429). Reintentando en $waitMinutes min."
         _activeJob.value = _activeJob.value?.copy(
@@ -368,8 +417,35 @@ object SequentialDownloadEngine {
         return RateLimitAction.RETRY
     }
 
+    private suspend fun handleBotCheck(
+        context: Context,
+        item: JobItem,
+        notifId: Int,
+        attempt: Int,
+    ): RateLimitAction {
+        if (attempt >= BOT_CHECK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
+
+        val base = BOT_CHECK_RETRY_DELAYS_MS[attempt]
+        val jitter = (base * 0.2).toLong()
+        val waitMs = base + Random.nextLong(-jitter, jitter + 1)
+        val waitMinutes = waitMs / 60_000L
+        val message = "YouTube pidió verificación (bot check). Reintentando en $waitMinutes min."
+        _activeJob.value = _activeJob.value?.copy(
+            status = Status.PAUSED,
+            error = message,
+        )
+        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+        lastBotCheckAtMs = System.currentTimeMillis()
+        downloadsSinceBotCheck.set(0)
+        delay(waitMs)
+        return RateLimitAction.RETRY
+    }
+
     private fun rateLimitErrorMessage(attempt: Int): String =
         "YouTube bloqueó temporalmente (429). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
+
+    private fun botCheckErrorMessage(attempt: Int): String =
+        "YouTube pidió verificación (bot check). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
 
     private fun scanNewFiles(context: Context, dir: File, before: Set<String>) {
         val files = dir.listFiles { f ->
