@@ -31,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.util.DownloadProgressTracker
@@ -65,14 +67,14 @@ fun QueueScreen(viewModel: SequentialDownloadViewModel) {
                     enabled = hasActive,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = "Pausar")
+                    Text(text = stringResource(R.string.taolu_pause))
                 }
             } else {
                 Button(
                     onClick = { viewModel.resumeQueue(context) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = "Reanudar")
+                    Text(text = stringResource(R.string.taolu_resume))
                 }
             }
             OutlinedButton(
@@ -80,13 +82,13 @@ fun QueueScreen(viewModel: SequentialDownloadViewModel) {
                 enabled = hasAny,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = "Cancelar todo")
+                Text(text = stringResource(R.string.taolu_cancel_all))
             }
         }
 
         if (!hasAny) {
             Text(
-                text = "No hay descargas en cola.",
+                text = stringResource(R.string.taolu_queue_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -188,27 +190,30 @@ private fun stepLabel(step: String, sinceMs: Long): String {
     return "$step… ${((now - sinceMs) / 1_000L).coerceAtLeast(0L)} s"
 }
 
+@Composable
 private fun statusLabel(
     job: SequentialDownloadEngine.JobItem,
     isActive: Boolean,
 ): String {
-    val base = when (job.status) {
-        SequentialDownloadEngine.Status.QUEUED -> "En cola"
-        SequentialDownloadEngine.Status.RUNNING ->
-            when {
-                !isActive -> "Descargando"
-                job.error != null -> "Esperando para reintentar"
-                // Sin velocidad todavía: yt-dlp está pidiendo los datos del video
-                job.speedBytesPerSec == null -> "Preparando…"
-                else -> "Descargando ${(job.progress * 100).toInt().coerceIn(0, 100)}%"
-            }
-        SequentialDownloadEngine.Status.PAUSED -> "En pausa"
-        SequentialDownloadEngine.Status.COMPLETED -> "Completada"
-        SequentialDownloadEngine.Status.FAILED -> "Fallida"
-        SequentialDownloadEngine.Status.CANCELLED -> "Cancelada"
+    val status = stringResource(job.status.labelRes)
+    if (job.status != SequentialDownloadEngine.Status.RUNNING || !isActive) return status
+    return when {
+        job.error != null -> stringResource(R.string.taolu_status_waiting_retry)
+        // Sin velocidad todavía: yt-dlp está pidiendo los datos del video
+        job.speedBytesPerSec == null -> stringResource(R.string.taolu_status_preparing)
+        else -> "$status ${(job.progress * 100).toInt().coerceIn(0, 100)}%"
     }
-    return base
 }
+
+internal val SequentialDownloadEngine.Status.labelRes: Int
+    get() = when (this) {
+        SequentialDownloadEngine.Status.QUEUED -> R.string.taolu_status_queued
+        SequentialDownloadEngine.Status.RUNNING -> R.string.taolu_status_downloading
+        SequentialDownloadEngine.Status.PAUSED -> R.string.taolu_status_paused
+        SequentialDownloadEngine.Status.COMPLETED -> R.string.taolu_status_completed
+        SequentialDownloadEngine.Status.FAILED -> R.string.taolu_status_failed
+        SequentialDownloadEngine.Status.CANCELLED -> R.string.taolu_status_cancelled
+    }
 
 private fun detailsLabel(job: SequentialDownloadEngine.JobItem): String {
     val parts = mutableListOf<String>()
@@ -228,10 +233,6 @@ private fun detailsLabel(job: SequentialDownloadEngine.JobItem): String {
 
     job.etaSeconds?.takeIf { it >= 0L }?.let {
         parts += "ETA ${DownloadProgressTracker.formatEta(it)}"
-    }
-
-    if (job.status == SequentialDownloadEngine.Status.PAUSED) {
-        parts += "en pausa"
     }
 
     return parts.joinToString(" · ")

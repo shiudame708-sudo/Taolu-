@@ -4,6 +4,7 @@
  */
 package com.junkfood.seal
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,7 @@ import com.taolu.app.ui.component.VideoSheet
 import com.taolu.app.ui.theme.TaoluTheme
 import com.taolu.app.util.StorageManager
 import com.taolu.app.util.YoutubeSearch
+import com.taolu.app.util.inAppLanguage
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,10 @@ import kotlinx.coroutines.withContext
 class QuickDownloadActivity : ComponentActivity() {
 
     private var video by mutableStateOf<SheetVideo?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase.inAppLanguage())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,19 +92,19 @@ class QuickDownloadActivity : ComponentActivity() {
         val url = findURLsFromString(text.orEmpty(), firstMatchOnly = true).firstOrNull()
         val id = url?.let { YoutubeSearch.videoId(it) }
         when {
-            url == null -> close("No encontré ningún enlace")
+            url == null -> close(R.string.taolu_share_no_link)
             id == null && YoutubeSearch.isYoutube(url) ->
-                close("Ese enlace no es de un video. Si es una lista, comparte un video de ella.")
+                close(R.string.taolu_share_not_video)
             !StorageManager.hasStoragePermission(this) -> {
                 startActivity(Intent(this, MainActivity::class.java))
-                close("Primero dale a Taolu el permiso de archivos y vuelve a compartir")
+                close(R.string.taolu_share_needs_permission)
             }
             // Solo el video: el enlace puede traer pegada la lista donde estaba
             else -> video = SheetVideo(url = id?.let { YoutubeSearch.watchUrl(it) } ?: url, id = id)
         }
     }
 
-    private fun close(message: String) {
+    private fun close(message: Int) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         finish()
     }
@@ -118,7 +124,7 @@ class QuickDownloadActivity : ComponentActivity() {
             quality = quality,
             maxQuality = quality == null,
         )
-        Toast.makeText(this, "Agregado a la cola", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.taolu_added_to_queue, Toast.LENGTH_SHORT).show()
         finish()
     }
 }

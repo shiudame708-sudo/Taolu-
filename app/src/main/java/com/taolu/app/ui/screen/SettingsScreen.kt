@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,11 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
 import com.taolu.app.cookies.CookieManager
 import com.taolu.app.cookies.CookiesScreen
+import com.taolu.app.util.AppLanguages
 import com.taolu.app.util.StorageManager
+import com.taolu.app.util.text
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -52,6 +60,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var showCookies by remember { mutableStateOf(false) }
     var cookiesTick by remember { mutableStateOf(0) }
     var dirTick by remember { mutableStateOf(0) }
+    var choosingLanguage by remember { mutableStateOf(false) }
     var asksBeforeDelete by remember { mutableStateOf(StorageManager.asksBeforeDelete(context)) }
 
     fun showMessage(msg: String) {
@@ -64,11 +73,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         if (uri != null) {
             val path = uriToPath(uri)
             if (path == null) {
-                showMessage("Esta carpeta no se puede usar (no es almacenamiento local)")
+                showMessage(context.text(R.string.taolu_folder_unusable))
             } else {
                 StorageManager.setCustomAudioDir(context, path)
                 dirTick++
-                showMessage("Carpeta de audio guardada")
+                showMessage(context.text(R.string.taolu_audio_folder_saved))
             }
         }
     }
@@ -79,11 +88,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         if (uri != null) {
             val path = uriToPath(uri)
             if (path == null) {
-                showMessage("Esta carpeta no se puede usar (no es almacenamiento local)")
+                showMessage(context.text(R.string.taolu_folder_unusable))
             } else {
                 StorageManager.setCustomVideoDir(context, path)
                 dirTick++
-                showMessage("Carpeta de video guardada")
+                showMessage(context.text(R.string.taolu_video_folder_saved))
             }
         }
     }
@@ -98,6 +107,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         )
         return
     }
+
+    if (choosingLanguage) LanguageDialog(onDismiss = { choosingLanguage = false })
 
     val hasCookies = remember(cookiesTick) { CookieManager.hasCookies(context) }
     val audioDir = remember(dirTick) { StorageManager.getAudioDir(context) }
@@ -116,10 +127,49 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = "Ajustes",
+                text = stringResource(R.string.nav_settings),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+
+            // Idioma
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_language),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = AppLanguages.chosen()?.let { AppLanguages.nameOf(it) }
+                                ?: stringResource(R.string.taolu_language_system),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { choosingLanguage = true },
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_change),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
 
             // Cookies
             Surface(
@@ -132,12 +182,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Cookies de YouTube",
+                        text = stringResource(R.string.taolu_cookies_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (hasCookies) "Cookies guardadas" else "Sin cookies",
+                        text = stringResource(
+                            if (hasCookies) R.string.taolu_cookies_saved else R.string.taolu_cookies_none,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (hasCookies) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -155,18 +207,18 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
-                            Text("Configurar cookies", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_cookies_setup), style = MaterialTheme.typography.labelLarge)
                         }
                         OutlinedButton(
                             onClick = {
                                 CookieManager.clearCookies(context)
                                 cookiesTick++
-                                showMessage("Cookies borradas")
+                                showMessage(context.text(R.string.taolu_cookies_cleared))
                             },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                         ) {
-                            Text("Borrar cookies", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_cookies_clear), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -183,7 +235,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Carpeta de Audio",
+                        text = stringResource(R.string.taolu_audio_folder),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,7 +245,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Solo se admiten carpetas del almacenamiento local.",
+                        text = stringResource(R.string.taolu_folder_local_only),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
@@ -210,18 +262,18 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
-                            Text("Elegir carpeta", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_folder_choose), style = MaterialTheme.typography.labelLarge)
                         }
                         OutlinedButton(
                             onClick = {
                                 StorageManager.setCustomAudioDir(context, null)
                                 dirTick++
-                                showMessage("Carpeta restablecida")
+                                showMessage(context.text(R.string.taolu_folder_was_reset))
                             },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                         ) {
-                            Text("Restablecer", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_folder_reset), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -238,7 +290,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Carpeta de Video",
+                        text = stringResource(R.string.taolu_video_folder),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -248,7 +300,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Solo se admiten carpetas del almacenamiento local.",
+                        text = stringResource(R.string.taolu_folder_local_only),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
@@ -265,18 +317,18 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
-                            Text("Elegir carpeta", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_folder_choose), style = MaterialTheme.typography.labelLarge)
                         }
                         OutlinedButton(
                             onClick = {
                                 StorageManager.setCustomVideoDir(context, null)
                                 dirTick++
-                                showMessage("Carpeta restablecida")
+                                showMessage(context.text(R.string.taolu_folder_was_reset))
                             },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                         ) {
-                            Text("Restablecer", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.taolu_folder_reset), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -298,12 +350,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "Preguntar antes de borrar",
+                            text = stringResource(R.string.taolu_ask_before_delete),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Para la canequita de cada archivo. Al borrar varios siempre pregunta.",
+                            text = stringResource(R.string.taolu_ask_before_delete_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -318,6 +370,55 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LanguageDialog(onDismiss: () -> Unit) {
+    val chosen = AppLanguages.chosen()
+
+    fun choose(locale: Locale?) {
+        onDismiss()
+        AppLanguages.choose(locale)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.taolu_language)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                LanguageRow(
+                    name = stringResource(R.string.taolu_language_system),
+                    selected = chosen == null,
+                    onClick = { choose(null) },
+                )
+                AppLanguages.all.forEach { language ->
+                    LanguageRow(
+                        name = language.name,
+                        selected = chosen?.language == language.locale.language,
+                        onClick = { choose(language.locale) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            OutlinedButton(onClick = onDismiss, shape = MaterialTheme.shapes.medium) {
+                Text(stringResource(R.string.taolu_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun LanguageRow(name: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(name)
     }
 }
 

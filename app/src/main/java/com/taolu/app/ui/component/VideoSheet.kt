@@ -25,8 +25,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.util.VideoDetails
@@ -53,11 +55,13 @@ internal fun VideoSheet(
     enabled: Boolean = true,
 ) {
     var choosingQuality by remember(video.url) { mutableStateOf(false) }
+    var isLoading by remember(video.id) { mutableStateOf(video.id != null) }
     val details by produceState<VideoDetails?>(initialValue = null, video.id) {
         value = video.id?.let { YoutubeSearch.details(it) }
+        isLoading = false
     }
     val title = video.title ?: details?.title
-    val shownTitle = title ?: if (video.id != null) "Cargando…" else video.url
+    val shownTitle = title ?: if (isLoading) stringResource(R.string.taolu_loading) else video.url
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -100,7 +104,7 @@ internal fun VideoSheet(
                     enabled = enabled,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Video en máxima calidad")
+                    Text(stringResource(R.string.taolu_max_quality))
                 }
                 OutlinedButton(
                     onClick = { choosingQuality = true },
@@ -108,7 +112,7 @@ internal fun VideoSheet(
                     enabled = enabled,
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Ver calidades")
+                    Text(stringResource(R.string.taolu_see_qualities))
                 }
                 Button(
                     onClick = { onDownload(SequentialDownloadEngine.Mode.AUDIO_OPUS, null, title) },
@@ -121,7 +125,7 @@ internal fun VideoSheet(
                             contentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                 ) {
-                    Text("Descargar audio (Opus)")
+                    Text(stringResource(R.string.taolu_download_audio))
                 }
             }
         }

@@ -8,7 +8,9 @@ import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
+import com.junkfood.seal.R
 import com.taolu.app.cookies.CookieManager
+import com.taolu.app.util.text
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -38,7 +40,9 @@ object VideoQualityFetcher {
         }
 
         val list = queryFast(context, url).ifEmpty { queryNormal(context, url) }
-        if (list.isEmpty()) throw IllegalStateException("YouTube no mostró calidades para este video")
+        if (list.isEmpty()) {
+            throw IllegalStateException(context.text(R.string.taolu_qualities_none))
+        }
         cache[url] = CachedQualities(list, now)
         return list
     }

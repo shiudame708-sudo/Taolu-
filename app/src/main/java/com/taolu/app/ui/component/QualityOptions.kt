@@ -4,6 +4,7 @@
  */
 package com.taolu.app.ui.component
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,13 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.VideoQuality
 import com.junkfood.seal.download.VideoQualityFetcher
 import com.junkfood.seal.util.DownloadProgressTracker
+import com.taolu.app.util.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,7 +72,7 @@ internal fun QualityOptions(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.toQualityMessage()
+            error = e.toQualityMessage(context)
         } finally {
             counter.cancel()
         }
@@ -104,18 +108,18 @@ internal fun QualityOptions(
                     textAlign = TextAlign.Center,
                 )
                 Button(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Reintentar")
+                    Text(stringResource(R.string.taolu_retry))
                 }
-                TextButton(onClick = onMax) { Text("Agregar en máxima calidad") }
+                TextButton(onClick = onMax) { Text(stringResource(R.string.taolu_add_max)) }
             }
             else -> {
                 Spacer(Modifier.height(8.dp))
                 CircularProgressIndicator()
                 Text(
-                    text = "Buscando calidades… $seconds s",
+                    text = stringResource(R.string.taolu_searching_qualities, seconds),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = onMax) { Text("No esperar: bajar en máxima calidad") }
+                TextButton(onClick = onMax) { Text(stringResource(R.string.taolu_dont_wait_max)) }
             }
         }
     }
@@ -139,7 +143,7 @@ private fun QualityRow(quality: VideoQuality, onClick: () -> Unit) {
                 Text(text = quality.label + fps, style = MaterialTheme.typography.titleSmall)
                 if (!quality.playable) {
                     Text(
-                        text = "Este celular no la reproduce",
+                        text = stringResource(R.string.taolu_not_playable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -154,15 +158,16 @@ private fun QualityRow(quality: VideoQuality, onClick: () -> Unit) {
     }
 }
 
-private fun Exception.toQualityMessage(): String {
+private fun Exception.toQualityMessage(context: Context): String {
     val text = message.orEmpty()
     return when {
         SequentialDownloadEngine.isBotCheck(text) || SequentialDownloadEngine.isRateLimited(text) ->
-            "YouTube está frenando las consultas. Espera un rato, o agrégalo a la cola y Taolu reintenta sola."
-        SequentialDownloadEngine.isNetworkError(text) -> "Sin conexión. Revisa tu red."
+            context.text(R.string.taolu_qualities_throttled)
+        SequentialDownloadEngine.isNetworkError(text) -> context.text(R.string.taolu_no_connection)
         else -> {
             val detail = text.lines().lastOrNull { it.isNotBlank() }?.trim()
-            if (detail == null) "No se pudieron ver las calidades" else "No se pudieron ver las calidades.\n$detail"
+            val failed = context.text(R.string.taolu_qualities_failed)
+            if (detail == null) failed else "$failed\n$detail"
         }
     }
 }

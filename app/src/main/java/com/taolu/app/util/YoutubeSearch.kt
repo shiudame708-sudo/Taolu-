@@ -4,11 +4,12 @@
  */
 package com.taolu.app.util
 
+import com.junkfood.seal.App.Companion.context
+import com.junkfood.seal.R
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.IOException
 import java.io.Serializable
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -87,9 +88,14 @@ object YoutubeSearch {
         ask("search", "en", JSONObject().put("continuation", nextPage), ::parsePage)
     }
 
-    /** Nombre, canal, fecha y vistas en el idioma del celular, o null si no se pudieron traer. */
+    /** Nombre, canal, fecha y vistas en el idioma de la app, o null si no se pudieron traer. */
     suspend fun details(videoId: String): VideoDetails? = runInterruptible(Dispatchers.IO) {
-        val language = Locale.getDefault().language.let { if (it == "es") "es-419" else it }
+        val phoneLanguage = context.inAppLanguage().resources.configuration.locales[0]
+        val language = when (phoneLanguage.language) {
+            "es" -> "es-419"
+            "zh" -> if (phoneLanguage.country in listOf("TW", "HK")) "zh-TW" else "zh-CN"
+            else -> phoneLanguage.language
+        }
         ask("next", language, JSONObject().put("videoId", videoId), ::parseDetails)
     }
 
@@ -172,7 +178,7 @@ object YoutubeSearch {
         val id = video.text("videoId") ?: return null
         return YoutubeResult(
             id = id,
-            title = video.optJSONObject("title").label() ?: "Sin título",
+            title = video.optJSONObject("title").label() ?: context.text(R.string.taolu_untitled),
             thumbnail = largestThumbnail(video.optJSONObject("thumbnail")?.optJSONArray("thumbnails"), id),
             uploader = video.optJSONObject("ownerText").label()
                 ?: video.optJSONObject("shortBylineText").label(),
@@ -195,7 +201,7 @@ object YoutubeSearch {
         }
         return YoutubeResult(
             id = id,
-            title = metadata?.optJSONObject("title")?.text("content") ?: "Sin título",
+            title = metadata?.optJSONObject("title")?.text("content") ?: context.text(R.string.taolu_untitled),
             thumbnail = largestThumbnail(image?.optJSONObject("image")?.optJSONArray("sources"), id),
             uploader = firstRow?.optJSONArray("metadataParts").objects().firstOrNull()
                 ?.optJSONObject("text")?.text("content"),
@@ -218,7 +224,7 @@ object YoutubeSearch {
                 val id = entry.text("id") ?: return@mapNotNull null
                 YoutubeResult(
                     id = id,
-                    title = entry.text("title") ?: "Sin título",
+                    title = entry.text("title") ?: context.text(R.string.taolu_untitled),
                     thumbnail = entry.text("thumbnail")
                         ?: largestThumbnail(entry.optJSONArray("thumbnails"), id),
                     uploader = entry.text("uploader") ?: entry.text("channel"),

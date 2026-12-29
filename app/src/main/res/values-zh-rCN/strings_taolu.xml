@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Taolu (套路). Cada idioma tiene este mismo archivo en su carpeta. -->
+<resources>
+    <!-- Pestañas -->
+    <string name="nav_home">首页</string>
+    <string name="nav_search">搜索</string>
+    <string name="nav_library">媒体库</string>
+    <string name="nav_settings">设置</string>
+    <string name="action_queue">队列</string>
+
+    <!-- General -->
+    <string name="taolu_cancel">取消</string>
+    <string name="taolu_save">保存</string>
+    <string name="taolu_delete">删除</string>
+    <string name="taolu_retry">重试</string>
+    <string name="taolu_share">分享</string>
+    <string name="taolu_audio">音频</string>
+    <string name="taolu_video">视频</string>
+    <string name="taolu_added_to_queue">已加入队列</string>
+    <string name="taolu_loading">正在加载…</string>
+    <string name="taolu_no_results">没有找到“%1$s”的结果</string>
+
+    <!-- Ficha del video -->
+    <string name="taolu_max_quality">下载最高画质视频</string>
+    <string name="taolu_see_qualities">查看画质</string>
+    <string name="taolu_download_audio">下载音频 (Opus)</string>
+    <string name="taolu_play_video">观看视频</string>
+
+    <!-- Buscador -->
+    <string name="taolu_search_youtube">搜索 YouTube</string>
+    <string name="taolu_clear_text">清除文字</string>
+    <string name="taolu_search_hint">搜索视频或歌曲</string>
+    <string name="taolu_searching">正在搜索…</string>
+    <string name="taolu_clear_history">清除历史记录</string>
+    <string name="taolu_remove_from_history">从历史记录中移除</string>
+    <string name="taolu_load_more_failed">无法加载更多视频。重试</string>
+    <string name="taolu_search_failed">搜索失败</string>
+    <string name="taolu_search_rate_limited">YouTube 暂时限制了搜索 (429)。请等待几分钟。</string>
+    <string name="taolu_untitled">无标题</string>
+
+    <!-- Pegar un enlace -->
+    <string name="taolu_youtube_url">YouTube 链接</string>
+    <string name="taolu_invalid_url">请输入有效的链接 (http/https)</string>
+    <string name="taolu_choose_quality">选择画质</string>
+    <string name="taolu_no_active_downloads">没有正在进行的下载</string>
+
+    <!-- Cola y estados -->
+    <string name="taolu_status_queued">排队中</string>
+    <string name="taolu_status_downloading">正在下载</string>
+    <string name="taolu_status_paused">已暂停</string>
+    <string name="taolu_status_completed">已完成</string>
+    <string name="taolu_status_failed">失败</string>
+    <string name="taolu_status_cancelled">已取消</string>
+    <string name="taolu_status_waiting_retry">等待重试</string>
+    <string name="taolu_status_preparing">正在准备…</string>
+    <string name="taolu_pause">暂停</string>
+    <string name="taolu_resume">继续</string>
+    <string name="taolu_cancel_all">全部取消</string>
+    <string name="taolu_queue_empty">队列中没有下载任务。</string>
+
+    <!-- Calidades -->
+    <string name="taolu_searching_qualities">正在查询画质… %1$d 秒</string>
+    <string name="taolu_dont_wait_max">不等了：直接下载最高画质</string>
+    <string name="taolu_add_max">以最高画质添加</string>
+    <string name="taolu_not_playable">此手机无法播放</string>
+    <string name="taolu_qualities_throttled">YouTube 正在限制请求。请稍等，或将其加入队列，Taolu 会自动重试。</string>
+    <string name="taolu_no_connection">没有网络连接。请检查网络。</string>
+    <string name="taolu_qualities_failed">无法获取画质</string>
+    <string name="taolu_qualities_none">YouTube 没有返回该视频的画质</string>
+
+    <!-- Biblioteca -->
+    <string name="taolu_search_by_name">按名称搜索</string>
+    <string name="taolu_sort">排序</string>
+    <string name="taolu_sort_name_az">名称 A–Z</string>
+    <string name="taolu_sort_name_za">名称 Z–A</string>
+    <string name="taolu_sort_newest">最新</string>
+    <string name="taolu_sort_oldest">最早</string>
+    <string name="taolu_sort_largest">最大</string>
+    <string name="taolu_sort_smallest">最小</string>
+    <string name="taolu_marked_of">%1$d / %2$d</string>
+    <string name="taolu_mark_all">全选</string>
+    <string name="taolu_delete_marked">删除所选</string>
+    <string name="taolu_clear_marks">取消选择</string>
+    <string name="taolu_no_files">%1$s中没有文件</string>
+    <string name="taolu_rename">重命名</string>
+    <string name="taolu_new_name">新名称</string>
+    <string name="taolu_upload_to_drive">上传到云端硬盘</string>
+    <string name="taolu_drive_missing">未找到 Google 云端硬盘应用</string>
+    <string name="taolu_delete_failed">无法删除：%1$d</string>
+    <string name="taolu_delete_song_title">删除这首歌曲？</string>
+    <string name="taolu_delete_video_title">删除这个视频？</string>
+    <string name="taolu_delete_many_title">删除%1$s？</string>
+    <string name="taolu_delete_detail">将释放 %1$s。此操作无法撤销。</string>
+    <string name="taolu_dont_ask_again">不再询问</string>
+    <string name="taolu_ask_again_hint">可在设置中重新开启。</string>
+
+    <!-- Ajustes -->
+    <string name="taolu_language">语言</string>
+    <string name="taolu_language_system">跟随手机语言</string>
+    <string name="taolu_change">更改</string>
+    <string name="taolu_cookies_title">YouTube Cookie</string>
+    <string name="taolu_cookies_saved">已保存 Cookie</string>
+    <string name="taolu_cookies_none">没有 Cookie</string>
+    <string name="taolu_cookies_setup">设置 Cookie</string>
+    <string name="taolu_cookies_clear">清除 Cookie</string>
+    <string name="taolu_cookies_cleared">已清除 Cookie</string>
+    <string name="taolu_cookies_save">保存 Cookie</string>
+    <string name="taolu_cookies_not_found">未找到 Cookie</string>
+    <string name="taolu_audio_folder">音频文件夹</string>
+    <string name="taolu_video_folder">视频文件夹</string>
+    <string name="taolu_folder_local_only">仅支持本地存储中的文件夹。</string>
+    <string name="taolu_folder_choose">选择文件夹</string>
+    <string name="taolu_folder_reset">重置</string>
+    <string name="taolu_folder_was_reset">文件夹已重置</string>
+    <string name="taolu_folder_unusable">无法使用此文件夹（不是本地存储）</string>
+    <string name="taolu_audio_folder_saved">已保存音频文件夹</string>
+    <string name="taolu_video_folder_saved">已保存视频文件夹</string>
+    <string name="taolu_ask_before_delete">删除前询问</string>
+    <string name="taolu_ask_before_delete_hint">适用于每个文件的垃圾桶图标。删除多个文件时始终询问。</string>
+
+    <!-- Permisos -->
+    <string name="taolu_permissions_title">需要权限</string>
+    <string name="taolu_permissions_text">Taolu (套路) 需要文件访问权限来保存下载内容，需要通知权限来显示进度。</string>
+    <string name="taolu_allow_files">允许访问文件</string>
+    <string name="taolu_allow_notifications">允许通知</string>
+
+    <!-- Compartir desde otra app -->
+    <string name="taolu_share_no_link">未找到链接</string>
+    <string name="taolu_share_not_video">该链接不是视频。如果是播放列表，请分享其中的一个视频。</string>
+    <string name="taolu_share_needs_permission">请先允许 Taolu 访问文件，然后重新分享</string>
+
+    <!-- Notificaciones -->
+    <string name="taolu_channel_progress">正在进行的下载</string>
+    <string name="taolu_channel_progress_desc">显示下载进度的静默通知</string>
+    <string name="taolu_channel_status">下载状态</string>
+    <string name="taolu_channel_status_desc">下载完成或失败的低调提醒</string>
+    <string name="taolu_service_title">Taolu 正在下载…</string>
+    <string name="taolu_download_completed">下载完成</string>
+    <string name="taolu_download_failed">下载失败</string>
+    <string name="taolu_unknown_error">未知错误</string>
+
+    <!-- Pasos y errores de la descarga -->
+    <string name="taolu_starts_soon">几秒后开始…</string>
+    <string name="taolu_step_starting">正在启动 yt-dlp</string>
+    <string name="taolu_step_waiting">正在等待 YouTube</string>
+    <string name="taolu_step_asking">正在查询 YouTube</string>
+    <string name="taolu_step_opening">正在打开下载</string>
+    <string name="taolu_notice_cut">在 %1$d%% 处中断（%2$s），已从该处继续。</string>
+    <string name="taolu_reason_403">YouTube 错误 403</string>
+    <string name="taolu_reason_429">YouTube 错误 429</string>
+    <string name="taolu_reason_bot">YouTube 要求验证</string>
+    <string name="taolu_reason_network">无网络连接</string>
+    <string name="taolu_wait_network">没有网络连接。正在等待网络…</string>
+    <string name="taolu_wait_429">YouTube 暂时限制了下载 (429)。将于 %1$s 重试。</string>
+    <string name="taolu_wait_403">YouTube 中断了下载 (403)。将于 %1$s 重试。</string>
+    <string name="taolu_wait_bot">YouTube 要求验证（机器人检查）。将于 %1$s 重试。</string>
+    <string name="taolu_fail_network">没有网络连接。重试次数已用完 (%1$d)。请检查网络后重试。</string>
+    <string name="taolu_fail_429">YouTube 暂时限制了下载 (429)。重试次数已用完 (%1$d)。请等待几分钟后重试。</string>
+    <string name="taolu_fail_403">YouTube 中断了下载 (403)。重试次数已用完 (%1$d)。请等待几小时后重新下载：会从中断处继续。</string>
+    <string name="taolu_fail_bot">YouTube 要求验证（机器人检查）。重试次数已用完 (%1$d)。请等待几分钟后重试。</string>
+
+    <!-- Cantidades -->
+    <plurals name="taolu_songs">
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+    <plurals name="taolu_videos">
+        <item quantity="other">%1$d 个视频</item>
+    </plurals>
+</resources>

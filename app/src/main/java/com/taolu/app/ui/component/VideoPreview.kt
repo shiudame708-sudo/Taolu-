@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -50,6 +51,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
+import com.junkfood.seal.R
 
 /** Miniatura con ▶. El reproductor de YouTube solo se carga al tocarla. */
 @Composable
@@ -82,7 +84,7 @@ internal fun VideoPreview(videoId: String, thumbnail: String, modifier: Modifier
             ) {
                 Icon(
                     Icons.Rounded.PlayArrow,
-                    contentDescription = "Ver el video",
+                    contentDescription = stringResource(R.string.taolu_play_video),
                     modifier = Modifier.padding(8.dp).size(36.dp),
                 )
             }

@@ -34,11 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.QualityOptions
+import com.taolu.app.util.text
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +65,7 @@ fun SearchScreen(
         if (isValidUrl) {
             action()
         } else {
-            Toast.makeText(context, "Ingresa una URL válida (http/https)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.text(R.string.taolu_invalid_url), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -76,7 +79,7 @@ fun SearchScreen(
             // Sin una calidad elegida, baja la más alta que el celular reproduzca
             maxQuality = quality == null,
         )
-        Toast.makeText(context, "Agregado a la cola", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.text(R.string.taolu_added_to_queue), Toast.LENGTH_SHORT).show()
         url = ""
         qualityUrl = null
     }
@@ -88,7 +91,7 @@ fun SearchScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Buscar",
+            text = stringResource(R.string.nav_search),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -97,7 +100,7 @@ fun SearchScreen(
             value = url,
             onValueChange = { url = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("URL de YouTube") },
+            label = { Text(stringResource(R.string.taolu_youtube_url)) },
             placeholder = { Text("https://youtu.be/...") },
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
@@ -118,7 +121,7 @@ fun SearchScreen(
                 onClick = { selectedMode = SequentialDownloadEngine.Mode.VIDEO },
                 label = {
                     Text(
-                        text = "Video",
+                        text = stringResource(R.string.taolu_video),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 },
@@ -134,7 +137,7 @@ fun SearchScreen(
                 onClick = { selectedMode = SequentialDownloadEngine.Mode.AUDIO_OPUS },
                 label = {
                     Text(
-                        text = "Audio (Opus)",
+                        text = stringResource(R.string.taolu_audio) + " (Opus)",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 },
@@ -159,7 +162,9 @@ fun SearchScreen(
             ),
         ) {
             Text(
-                text = if (isVideo) "Video en máxima calidad" else "Descargar audio (Opus)",
+                text = stringResource(
+                    if (isVideo) R.string.taolu_max_quality else R.string.taolu_download_audio,
+                ),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -173,7 +178,7 @@ fun SearchScreen(
                 shape = MaterialTheme.shapes.large,
             ) {
                 Text(
-                    text = "Ver calidades",
+                    text = stringResource(R.string.taolu_see_qualities),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -188,15 +193,13 @@ fun SearchScreen(
         ) {
             val statusText = activeJob?.let { job ->
                 val pct = (job.progress * 100).toInt().coerceIn(0, 100)
+                val status = stringResource(job.status.labelRes)
                 when (job.status) {
-                    SequentialDownloadEngine.Status.QUEUED -> "En cola: ${job.title}"
-                    SequentialDownloadEngine.Status.RUNNING -> "Descargando: ${job.title} ${pct}%"
-                    SequentialDownloadEngine.Status.PAUSED -> "En pausa: ${job.title} ${pct}%"
-                    SequentialDownloadEngine.Status.COMPLETED -> "Listo: ${job.title}"
-                    SequentialDownloadEngine.Status.FAILED -> "Error: ${job.title}"
-                    SequentialDownloadEngine.Status.CANCELLED -> "Cancelado: ${job.title}"
+                    SequentialDownloadEngine.Status.RUNNING,
+                    SequentialDownloadEngine.Status.PAUSED -> "$status: ${job.title} $pct%"
+                    else -> "$status: ${job.title}"
                 }
-            } ?: "Sin descargas activas"
+            } ?: stringResource(R.string.taolu_no_active_downloads)
 
             Text(
                 text = statusText,
@@ -217,7 +220,7 @@ fun SearchScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             QualityOptions(
-                title = "Elige la calidad",
+                title = stringResource(R.string.taolu_choose_quality),
                 url = link,
                 onPick = { download(link, it) },
                 onMax = { download(link) },

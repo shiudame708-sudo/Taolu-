@@ -10,11 +10,13 @@ import android.media.MediaScannerConnection
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
+import com.junkfood.seal.R
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
 import com.taolu.app.cookies.CookieManager
 import com.taolu.app.potoken.PoTokenProviderImpl
 import com.taolu.app.util.StorageManager
+import com.taolu.app.util.text
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -367,7 +369,11 @@ object SequentialDownloadEngine {
                                 // Entre descargas no hay ninguna activa que pausar
                                 _activeJob.value = null
                                 queue.peek()?.let {
-                                    showWaiting(context, it.title, "Empieza en unos segundos…")
+                                    showWaiting(
+                                        context,
+                                        it.title,
+                                        context.text(R.string.taolu_starts_soon),
+                                    )
                                 }
                                 val sleepMs = computeDelayBetweenDownloadsMs()
                                 delay(sleepMs)
@@ -506,7 +512,7 @@ object SequentialDownloadEngine {
             val sidecar = File(outDir, sidecarName(item)).apply { writeText(item.url) }
 
             // Conserva el progreso ya logrado: al reanudar no vuelve a 0 %
-            val prep = PrepTimer()
+            val prep = PrepTimer(context)
             val current = latest(item).copy(
                 status = Status.RUNNING,
                 error = null,
@@ -518,7 +524,7 @@ object SequentialDownloadEngine {
             )
             _activeJob.value = current
 
-            showWaiting(context, current.title, "Preparando…")
+            showWaiting(context, current.title, context.text(R.string.taolu_status_preparing))
 
             val videoId = extractYouTubeVideoId(item.url)
             val poTokenResult = if (PO_TOKEN_ENABLED && videoId != null) {
@@ -658,7 +664,9 @@ object SequentialDownloadEngine {
                 if (!fastMode) PlayerCache.clear(context)
             }
             val cutAt = (latest(item).progress * 100).toInt()
-            if (cutAt > 0) notice = "Se cortó en $cutAt% (${shortReason(failure)}) y siguió desde ahí."
+            if (cutAt > 0) {
+                notice = context.text(R.string.taolu_notice_cut, cutAt, shortReason(context, failure))
+            }
             if (fastMode && !isNetworkError(failure)) {
                 fastMode = false
                 noteFastModeFailure(failure)
@@ -676,7 +684,7 @@ object SequentialDownloadEngine {
                         continue
                     }
                     stopQueue = true
-                    finalError = botCheckErrorMessage(botCheckAttempt)
+                    finalError = context.text(R.string.taolu_fail_bot, botCheckAttempt)
                 }
                 isRateLimited(failure) -> {
                     if (handleRateLimit(context, item, attempt) == RateLimitAction.RETRY) {
@@ -684,7 +692,7 @@ object SequentialDownloadEngine {
                         continue
                     }
                     stopQueue = true
-                    finalError = rateLimitErrorMessage(attempt)
+                    finalError = context.text(R.string.taolu_fail_429, attempt)
                 }
                 isForbidden(failure) -> {
                     // Si avanzó desde el último 403, vuelve a tener todos los intentos
@@ -696,7 +704,7 @@ object SequentialDownloadEngine {
                         continue
                     }
                     stopQueue = false
-                    finalError = forbiddenErrorMessage(forbiddenAttempt)
+                    finalError = context.text(R.string.taolu_fail_403, forbiddenAttempt)
                 }
                 isNetworkError(failure) -> {
                     if (handleNetworkError(context, item, networkAttempt) == RateLimitAction.RETRY) {
@@ -704,7 +712,7 @@ object SequentialDownloadEngine {
                         continue
                     }
                     stopQueue = false
-                    finalError = networkErrorMessage(networkAttempt)
+                    finalError = context.text(R.string.taolu_fail_network, networkAttempt)
                 }
                 else -> {
                     stopQueue = false
@@ -739,8 +747,8 @@ object SequentialDownloadEngine {
     }
 
     /** Sigue el paso actual desde que arranca yt-dlp hasta que bajan los primeros MB. */
-    private class PrepTimer {
-        var step: String? = "Arrancando yt-dlp"
+    private class PrepTimer(private val context: Context) {
+        var step: String? = context.text(R.string.taolu_step_starting)
             private set
         var sinceMs: Long = System.currentTimeMillis()
             private set
@@ -751,9 +759,10 @@ object SequentialDownloadEngine {
             if (step == null && !line.contains("Extracting URL")) return false
             val next = when {
                 downloading -> null
-                line.contains("as required by the site") -> "Esperando a YouTube"
-                line.startsWith("[youtube") -> "Consultando YouTube"
-                line.startsWith("[info]") || line.startsWith("[download]") -> "Abriendo la descarga"
+                line.contains("as required by the site") -> context.text(R.string.taolu_step_waiting)
+                line.startsWith("[youtube") -> context.text(R.string.taolu_step_asking)
+                line.startsWith("[info]") || line.startsWith("[download]") ->
+                    context.text(R.string.taolu_step_opening)
                 else -> step
             }
             if (next == step) return false
@@ -769,11 +778,11 @@ object SequentialDownloadEngine {
         return File(path).name.substringBeforeLast(" [", "").ifBlank { null }
     }
 
-    private fun shortReason(failure: String): String = when {
-        isForbidden(failure) -> "error 403 de YouTube"
-        isBotCheck(failure) -> "YouTube pidió verificación"
-        isRateLimited(failure) -> "error 429 de YouTube"
-        isNetworkError(failure) -> "sin conexión"
+    private fun shortReason(context: Context, failure: String): String = when {
+        isForbidden(failure) -> context.text(R.string.taolu_reason_403)
+        isBotCheck(failure) -> context.text(R.string.taolu_reason_bot)
+        isRateLimited(failure) -> context.text(R.string.taolu_reason_429)
+        isNetworkError(failure) -> context.text(R.string.taolu_reason_network)
         else -> failure.lines().lastOrNull { it.isNotBlank() }.orEmpty()
             .trim().removePrefix("ERROR: ").take(80)
     }
@@ -815,8 +824,7 @@ object SequentialDownloadEngine {
     ): RateLimitAction {
         if (attempt >= NETWORK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
-        val message = "Sin conexión o DNS falló. Esperando red..."
-        showRetryMessage(context, item, message)
+        showRetryMessage(context, item, context.text(R.string.taolu_wait_network))
 
         waitForValidatedNetwork(context, item, maxWaitMs = 60_000L)
 
@@ -840,9 +848,6 @@ object SequentialDownloadEngine {
         }
     }
 
-    private fun networkErrorMessage(attempt: Int): String =
-        "Sin conexión o fallo de DNS (Errno 7). Reintentos agotados ($attempt). Revisa tu red y reintenta."
-
     private suspend fun handleRateLimit(
         context: Context,
         item: JobItem,
@@ -851,7 +856,7 @@ object SequentialDownloadEngine {
         if (attempt >= RATE_LIMIT_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
         val waitMs = withJitter(RATE_LIMIT_RETRY_DELAYS_MS[attempt])
-        waitToRetry(context, item, "YouTube bloqueó temporalmente (429). Reintento a las ${clockTime(waitMs)}.", waitMs)
+        waitToRetry(context, item, context.text(R.string.taolu_wait_429, clockTime(waitMs)), waitMs)
         return RateLimitAction.RETRY
     }
 
@@ -867,7 +872,7 @@ object SequentialDownloadEngine {
         if (attempt >= FORBIDDEN_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
         val waitMs = withJitter(FORBIDDEN_RETRY_DELAYS_MS[attempt])
-        waitToRetry(context, item, "YouTube cortó la descarga (403). Reintento a las ${clockTime(waitMs)}.", waitMs)
+        waitToRetry(context, item, context.text(R.string.taolu_wait_403, clockTime(waitMs)), waitMs)
         return RateLimitAction.RETRY
     }
 
@@ -881,7 +886,7 @@ object SequentialDownloadEngine {
         lastBotCheckAtMs = System.currentTimeMillis()
         downloadsSinceBotCheck.set(0)
         val waitMs = withJitter(BOT_CHECK_RETRY_DELAYS_MS[attempt])
-        waitToRetry(context, item, "YouTube pidió verificación (bot check). Reintento a las ${clockTime(waitMs)}.", waitMs)
+        waitToRetry(context, item, context.text(R.string.taolu_wait_bot, clockTime(waitMs)), waitMs)
         return RateLimitAction.RETRY
     }
 
@@ -925,15 +930,6 @@ object SequentialDownloadEngine {
             delay(left.coerceAtMost(500L))
         }
     }
-
-    private fun rateLimitErrorMessage(attempt: Int): String =
-        "YouTube bloqueó temporalmente (429). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
-
-    private fun forbiddenErrorMessage(attempt: Int): String =
-        "YouTube cortó la descarga (403). Reintentos agotados ($attempt). Espera unas horas y vuelve a descargarlo: seguirá desde donde iba."
-
-    private fun botCheckErrorMessage(attempt: Int): String =
-        "YouTube pidió verificación (bot check). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
 
     private fun scanNewFiles(context: Context, dir: File, before: Set<String>) {
         val files = dir.listFiles { f ->

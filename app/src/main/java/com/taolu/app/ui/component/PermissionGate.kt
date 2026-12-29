@@ -31,9 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import com.junkfood.seal.R
 import com.taolu.app.util.StorageManager
 
 @Composable
@@ -87,11 +89,11 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Permissions Needed",
+                        text = stringResource(R.string.taolu_permissions_title),
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "Taolu (套路) needs storage access to save files in /Taolu/Video and /Taolu/Audio, and notification permission for discreet download progress.",
+                        text = stringResource(R.string.taolu_permissions_text),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -119,7 +121,7 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            Text("Allow Storage Access")
+                            Text(stringResource(R.string.taolu_allow_files))
                         }
                     }
 
@@ -131,7 +133,7 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            Text("Allow Notifications")
+                            Text(stringResource(R.string.taolu_allow_notifications))
                         }
                     }
                 }

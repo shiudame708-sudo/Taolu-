@@ -28,6 +28,7 @@ import com.junkfood.seal.NotificationActionReceiver.Companion.NOTIFICATION_ID_KE
 import com.junkfood.seal.NotificationActionReceiver.Companion.TASK_ID_KEY
 import com.junkfood.seal.R
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.taolu.app.util.text
 
 private const val TAG = "NotificationUtil"
 
@@ -66,17 +67,17 @@ object NotificationUtil {
             }
         val serviceChannel =
             NotificationChannel(SERVICE_CHANNEL_ID, name, importance).apply {
-                description = context.getString(R.string.service_title)
+                description = context.text(R.string.taolu_service_title)
                 group = NOTIFICATION_GROUP_ID
             }
         val silentProgressChannel =
             NotificationChannel(
                     SILENT_PROGRESS_CHANNEL_ID,
-                    "Descargas en curso",
+                    context.text(R.string.taolu_channel_progress),
                     NotificationManager.IMPORTANCE_LOW,
                 )
                 .apply {
-                    description = "Notificaciones silenciosas de progreso de descarga"
+                    description = context.text(R.string.taolu_channel_progress_desc)
                     group = NOTIFICATION_GROUP_ID
                     setSound(null, null)
                     enableVibration(false)
@@ -86,11 +87,11 @@ object NotificationUtil {
         val silentStatusChannel =
             NotificationChannel(
                     SILENT_STATUS_CHANNEL_ID,
-                    "Estado de descargas",
+                    context.text(R.string.taolu_channel_status),
                     NotificationManager.IMPORTANCE_LOW,
                 )
                 .apply {
-                    description = "Avisos discretos de descargas completadas o fallidas"
+                    description = context.text(R.string.taolu_channel_status_desc)
                     group = NOTIFICATION_GROUP_ID
                     setSound(null, null)
                     enableVibration(false)
@@ -191,7 +192,7 @@ object NotificationUtil {
         serviceNotification =
             NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
-                .setContentTitle("Taolu está descargando…")
+                .setContentTitle(context.text(R.string.taolu_service_title))
                 .setContentText(text)
                 .setOngoing(true)
                 .setSilent(true)
@@ -324,9 +325,9 @@ object NotificationUtil {
         val statusText =
             when {
                 detail != null -> detail
-                paused -> "En pausa ($safeProgress%)"
-                indeterminate -> "Preparando..."
-                else -> "Descargando... $safeProgress%"
+                paused -> "${context.text(R.string.taolu_status_paused)} ($safeProgress%)"
+                indeterminate -> context.text(R.string.taolu_status_preparing)
+                else -> "${context.text(R.string.taolu_status_downloading)} $safeProgress%"
             }
         // Con la notificación plegada solo se ve el título, así que el porcentaje va ahí
         val fullTitle = if (safeProgress > 0) "$safeProgress% · $title" else title
@@ -360,7 +361,7 @@ object NotificationUtil {
         val notification =
             NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
-                .setContentTitle("Descarga completada")
+                .setContentTitle(context.text(R.string.taolu_download_completed))
                 .setContentText(title)
                 .setContentIntent(createMainActivityPendingIntent(context))
                 .setAutoCancel(true)
@@ -385,11 +386,11 @@ object NotificationUtil {
         }
         if (!NOTIFICATION.getBoolean() || !canPostNotifications(context)) return
 
-        val cleanReason = reason.trim().take(160).ifEmpty { "Error desconocido" }
+        val cleanReason = reason.trim().take(160).ifEmpty { context.text(R.string.taolu_unknown_error) }
         val notification =
             NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
-                .setContentTitle("Error al descargar")
+                .setContentTitle(context.text(R.string.taolu_download_failed))
                 .setContentText("$title — $cleanReason")
                 .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$cleanReason"))
                 .setContentIntent(createMainActivityPendingIntent(context))

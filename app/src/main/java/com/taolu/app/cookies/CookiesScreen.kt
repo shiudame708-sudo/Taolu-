@@ -35,8 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.junkfood.seal.R
+import com.taolu.app.util.text
 
 private const val LOGIN_URL = "https://accounts.google.com/ServiceLogin?service=youtube"
 
@@ -68,7 +71,7 @@ fun CookiesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Cookies de YouTube",
+                        text = stringResource(R.string.taolu_cookies_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -95,18 +98,19 @@ fun CookiesScreen(
                         shape = MaterialTheme.shapes.large,
                     ) {
                         Text(
-                            text = "Cancelar",
+                            text = stringResource(R.string.taolu_cancel),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
                     Button(
                         onClick = {
                             val saved = CookieManager.saveCookies(context)
-                            if (saved) {
-                                Toast.makeText(context, "Cookies guardadas", Toast.LENGTH_SHORT).show()
+                            val message = if (saved) {
+                                R.string.taolu_cookies_saved
                             } else {
-                                Toast.makeText(context, "No se encontraron cookies", Toast.LENGTH_SHORT).show()
+                                R.string.taolu_cookies_not_found
                             }
+                            Toast.makeText(context, context.text(message), Toast.LENGTH_SHORT).show()
                             onDone()
                         },
                         modifier = Modifier.weight(1f),
@@ -117,7 +121,7 @@ fun CookiesScreen(
                         ),
                     ) {
                         Text(
-                            text = "Guardar cookies",
+                            text = stringResource(R.string.taolu_cookies_save),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }

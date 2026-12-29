@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Taolu (套路). Cada idioma tiene este mismo archivo en su carpeta. -->
+<resources>
+    <!-- Pestañas -->
+    <string name="nav_home">Início</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="action_queue">Fila</string>
+
+    <!-- General -->
+    <string name="taolu_cancel">Cancelar</string>
+    <string name="taolu_save">Salvar</string>
+    <string name="taolu_delete">Excluir</string>
+    <string name="taolu_retry">Tentar de novo</string>
+    <string name="taolu_share">Compartilhar</string>
+    <string name="taolu_audio">Áudio</string>
+    <string name="taolu_video">Vídeo</string>
+    <string name="taolu_added_to_queue">Adicionado à fila</string>
+    <string name="taolu_loading">Carregando…</string>
+    <string name="taolu_no_results">Nenhum resultado para “%1$s”</string>
+
+    <!-- Ficha del video -->
+    <string name="taolu_max_quality">Vídeo na qualidade máxima</string>
+    <string name="taolu_see_qualities">Ver qualidades</string>
+    <string name="taolu_download_audio">Baixar áudio (Opus)</string>
+    <string name="taolu_play_video">Assistir ao vídeo</string>
+
+    <!-- Buscador -->
+    <string name="taolu_search_youtube">Buscar no YouTube</string>
+    <string name="taolu_clear_text">Limpar texto</string>
+    <string name="taolu_search_hint">Busque um vídeo ou uma música</string>
+    <string name="taolu_searching">Buscando…</string>
+    <string name="taolu_clear_history">Limpar histórico</string>
+    <string name="taolu_remove_from_history">Remover do histórico</string>
+    <string name="taolu_load_more_failed">Não foi possível carregar mais vídeos. Tentar de novo</string>
+    <string name="taolu_search_failed">A busca falhou</string>
+    <string name="taolu_search_rate_limited">O YouTube bloqueou a busca temporariamente (429). Espere alguns minutos.</string>
+    <string name="taolu_untitled">Sem título</string>
+
+    <!-- Pegar un enlace -->
+    <string name="taolu_youtube_url">URL do YouTube</string>
+    <string name="taolu_invalid_url">Digite uma URL válida (http/https)</string>
+    <string name="taolu_choose_quality">Escolha a qualidade</string>
+    <string name="taolu_no_active_downloads">Nenhum download ativo</string>
+
+    <!-- Cola y estados -->
+    <string name="taolu_status_queued">Na fila</string>
+    <string name="taolu_status_downloading">Baixando</string>
+    <string name="taolu_status_paused">Em pausa</string>
+    <string name="taolu_status_completed">Concluído</string>
+    <string name="taolu_status_failed">Falhou</string>
+    <string name="taolu_status_cancelled">Cancelado</string>
+    <string name="taolu_status_waiting_retry">Esperando para tentar de novo</string>
+    <string name="taolu_status_preparing">Preparando…</string>
+    <string name="taolu_pause">Pausar</string>
+    <string name="taolu_resume">Retomar</string>
+    <string name="taolu_cancel_all">Cancelar tudo</string>
+    <string name="taolu_queue_empty">Não há downloads na fila.</string>
+
+    <!-- Calidades -->
+    <string name="taolu_searching_qualities">Buscando qualidades… %1$d s</string>
+    <string name="taolu_dont_wait_max">Não esperar: baixar na qualidade máxima</string>
+    <string name="taolu_add_max">Adicionar na qualidade máxima</string>
+    <string name="taolu_not_playable">Este celular não reproduz</string>
+    <string name="taolu_qualities_throttled">O YouTube está limitando as consultas. Espere um pouco ou adicione à fila, e o Taolu tenta de novo sozinho.</string>
+    <string name="taolu_no_connection">Sem conexão. Verifique sua rede.</string>
+    <string name="taolu_qualities_failed">Não foi possível ver as qualidades</string>
+    <string name="taolu_qualities_none">O YouTube não mostrou qualidades para este vídeo</string>
+
+    <!-- Biblioteca -->
+    <string name="taolu_search_by_name">Buscar por nome</string>
+    <string name="taolu_sort">Ordenar</string>
+    <string name="taolu_sort_name_az">Nome A–Z</string>
+    <string name="taolu_sort_name_za">Nome Z–A</string>
+    <string name="taolu_sort_newest">Mais recente</string>
+    <string name="taolu_sort_oldest">Mais antigo</string>
+    <string name="taolu_sort_largest">Maior tamanho</string>
+    <string name="taolu_sort_smallest">Menor tamanho</string>
+    <string name="taolu_marked_of">%1$d de %2$d</string>
+    <string name="taolu_mark_all">Marcar todos</string>
+    <string name="taolu_delete_marked">Excluir marcados</string>
+    <string name="taolu_clear_marks">Desmarcar</string>
+    <string name="taolu_no_files">Não há arquivos em %1$s</string>
+    <string name="taolu_rename">Renomear</string>
+    <string name="taolu_new_name">Novo nome</string>
+    <string name="taolu_upload_to_drive">Enviar para o Drive</string>
+    <string name="taolu_drive_missing">O app Google Drive não foi encontrado</string>
+    <string name="taolu_delete_failed">Não foi possível excluir: %1$d</string>
+    <string name="taolu_delete_song_title">Excluir esta música?</string>
+    <string name="taolu_delete_video_title">Excluir este vídeo?</string>
+    <string name="taolu_delete_many_title">Excluir %1$s?</string>
+    <string name="taolu_delete_detail">Isso libera %1$s. Não dá para desfazer.</string>
+    <string name="taolu_dont_ask_again">Não perguntar de novo</string>
+    <string name="taolu_ask_again_hint">Você pode reativar em Ajustes.</string>
+
+    <!-- Ajustes -->
+    <string name="taolu_language">Idioma</string>
+    <string name="taolu_language_system">Idioma do celular</string>
+    <string name="taolu_change">Alterar</string>
+    <string name="taolu_cookies_title">Cookies do YouTube</string>
+    <string name="taolu_cookies_saved">Cookies salvos</string>
+    <string name="taolu_cookies_none">Sem cookies</string>
+    <string name="taolu_cookies_setup">Configurar cookies</string>
+    <string name="taolu_cookies_clear">Limpar cookies</string>
+    <string name="taolu_cookies_cleared">Cookies apagados</string>
+    <string name="taolu_cookies_save">Salvar cookies</string>
+    <string name="taolu_cookies_not_found">Nenhum cookie encontrado</string>
+    <string name="taolu_audio_folder">Pasta de áudio</string>
+    <string name="taolu_video_folder">Pasta de vídeo</string>
+    <string name="taolu_folder_local_only">Só são aceitas pastas do armazenamento local.</string>
+    <string name="taolu_folder_choose">Escolher pasta</string>
+    <string name="taolu_folder_reset">Redefinir</string>
+    <string name="taolu_folder_was_reset">Pasta redefinida</string>
+    <string name="taolu_folder_unusable">Esta pasta não pode ser usada (não é armazenamento local)</string>
+    <string name="taolu_audio_folder_saved">Pasta de áudio salva</string>
+    <string name="taolu_video_folder_saved">Pasta de vídeo salva</string>
+    <string name="taolu_ask_before_delete">Perguntar antes de excluir</string>
+    <string name="taolu_ask_before_delete_hint">Para a lixeira de cada arquivo. Ao excluir vários, sempre pergunta.</string>
+
+    <!-- Permisos -->
+    <string name="taolu_permissions_title">Permissões necessárias</string>
+    <string name="taolu_permissions_text">O Taolu (套路) precisa de acesso aos arquivos para salvar seus downloads e às notificações para mostrar o progresso.</string>
+    <string name="taolu_allow_files">Permitir acesso a arquivos</string>
+    <string name="taolu_allow_notifications">Permitir notificações</string>
+
+    <!-- Compartir desde otra app -->
+    <string name="taolu_share_no_link">Nenhum link encontrado</string>
+    <string name="taolu_share_not_video">Esse link não é de um vídeo. Se for uma playlist, compartilhe um vídeo dela.</string>
+    <string name="taolu_share_needs_permission">Primeiro dê ao Taolu acesso aos arquivos e compartilhe de novo</string>
+
+    <!-- Notificaciones -->
+    <string name="taolu_channel_progress">Downloads em andamento</string>
+    <string name="taolu_channel_progress_desc">Notificações silenciosas com o progresso dos downloads</string>
+    <string name="taolu_channel_status">Status dos downloads</string>
+    <string name="taolu_channel_status_desc">Avisos discretos de downloads concluídos ou com falha</string>
+    <string name="taolu_service_title">O Taolu está baixando…</string>
+    <string name="taolu_download_completed">Download concluído</string>
+    <string name="taolu_download_failed">Erro ao baixar</string>
+    <string name="taolu_unknown_error">Erro desconhecido</string>
+
+    <!-- Pasos y errores de la descarga -->
+    <string name="taolu_starts_soon">Começa em alguns segundos…</string>
+    <string name="taolu_step_starting">Iniciando o yt-dlp</string>
+    <string name="taolu_step_waiting">Esperando o YouTube</string>
+    <string name="taolu_step_asking">Consultando o YouTube</string>
+    <string name="taolu_step_opening">Abrindo o download</string>
+    <string name="taolu_notice_cut">Parou em %1$d%% (%2$s) e continuou dali.</string>
+    <string name="taolu_reason_403">erro 403 do YouTube</string>
+    <string name="taolu_reason_429">erro 429 do YouTube</string>
+    <string name="taolu_reason_bot">o YouTube pediu verificação</string>
+    <string name="taolu_reason_network">sem conexão</string>
+    <string name="taolu_wait_network">Sem conexão. Esperando a rede…</string>
+    <string name="taolu_wait_429">O YouTube bloqueou temporariamente (429). Nova tentativa às %1$s.</string>
+    <string name="taolu_wait_403">O YouTube interrompeu o download (403). Nova tentativa às %1$s.</string>
+    <string name="taolu_wait_bot">O YouTube pediu verificação (bot check). Nova tentativa às %1$s.</string>
+    <string name="taolu_fail_network">Sem conexão. Tentativas esgotadas (%1$d). Verifique sua rede e tente de novo.</string>
+    <string name="taolu_fail_429">O YouTube bloqueou temporariamente (429). Tentativas esgotadas (%1$d). Espere alguns minutos e tente de novo.</string>
+    <string name="taolu_fail_403">O YouTube interrompeu o download (403). Tentativas esgotadas (%1$d). Espere algumas horas e baixe de novo: vai continuar de onde parou.</string>
+    <string name="taolu_fail_bot">O YouTube pediu verificação (bot check). Tentativas esgotadas (%1$d). Espere alguns minutos e tente de novo.</string>
+
+    <!-- Cantidades -->
+    <plurals name="taolu_songs">
+        <item quantity="one">%1$d música</item>
+        <item quantity="other">%1$d músicas</item>
+    </plurals>
+    <plurals name="taolu_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+</resources>

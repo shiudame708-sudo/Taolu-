@@ -1,5 +1,6 @@
 package com.taolu.app.ui.screen
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -54,11 +55,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
@@ -69,6 +72,7 @@ import com.taolu.app.util.SearchHistory
 import com.taolu.app.util.SearchSuggestions
 import com.taolu.app.util.YoutubeResult
 import com.taolu.app.util.YoutubeSearch
+import com.taolu.app.util.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -162,9 +166,9 @@ fun HomeScreen(
             } catch (e: Exception) {
                 val msg = e.message ?: ""
                 errorMessage = if (isRateLimitMessage(msg)) {
-                    "YouTube bloqueó temporalmente la búsqueda (429). Espera unos minutos."
+                    context.text(R.string.taolu_search_rate_limited)
                 } else {
-                    e.toUserMessage()
+                    e.toUserMessage(context)
                 }
                 isLoading = false
             }
@@ -208,7 +212,7 @@ fun HomeScreen(
             maxQuality = quality == null,
         )
         selected = null
-        Toast.makeText(context, "Agregado a la cola", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.text(R.string.taolu_added_to_queue), Toast.LENGTH_SHORT).show()
     }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -217,16 +221,16 @@ fun HomeScreen(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().onFocusChanged { isTyping = it.isFocused },
-            placeholder = { Text("Buscar en YouTube") },
+            placeholder = { Text(stringResource(R.string.taolu_search_youtube)) },
             trailingIcon = {
                 Row {
                     if (isTyping && query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Borrar texto")
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.taolu_clear_text))
                         }
                     }
                     IconButton(onClick = { search() }, enabled = query.isNotBlank() && !isLoading) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Buscar")
+                        Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.nav_search))
                     }
                 }
             },
@@ -270,8 +274,8 @@ fun HomeScreen(
             isLoading -> LoadingMessage()
             currentError != null ->
                 CenteredMessage(currentError, color = MaterialTheme.colorScheme.error)
-            currentResults == null -> CenteredMessage("Busca un video o una canción")
-            currentResults.isEmpty() -> CenteredMessage("Sin resultados para \"$lastQuery\"")
+            currentResults == null -> CenteredMessage(stringResource(R.string.taolu_search_hint))
+            currentResults.isEmpty() -> CenteredMessage(stringResource(R.string.taolu_no_results, lastQuery))
             else ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -338,7 +342,7 @@ private fun SuggestionList(
         if (onClearHistory != null) {
             item(key = "borrar_historial") {
                 TextButton(onClick = onClearHistory, modifier = Modifier.fillMaxWidth()) {
-                    Text("Borrar historial")
+                    Text(stringResource(R.string.taolu_clear_history))
                 }
             }
         }
@@ -374,7 +378,7 @@ private fun SuggestionRow(
             IconButton(onClick = onRemove) {
                 Icon(
                     Icons.Rounded.Close,
-                    contentDescription = "Quitar del historial",
+                    contentDescription = stringResource(R.string.taolu_remove_from_history),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -435,7 +439,7 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
 private fun LoadMoreRow(failed: Boolean, onRetry: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
         if (failed) {
-            TextButton(onClick = onRetry) { Text("No cargaron más videos. Reintentar") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.taolu_load_more_failed)) }
         } else {
             CircularProgressIndicator()
         }
@@ -451,7 +455,7 @@ private fun LoadingMessage() {
     ) {
         CircularProgressIndicator()
         Spacer(Modifier.height(12.dp))
-        Text("Buscando...", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.taolu_searching), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -470,9 +474,10 @@ private fun CenteredMessage(
     }
 }
 
-private fun Exception.toUserMessage(): String {
+private fun Exception.toUserMessage(context: Context): String {
+    val failed = context.text(R.string.taolu_search_failed)
     val detail = message?.lines()?.lastOrNull { it.isNotBlank() }?.trim()
-    return if (detail == null) "No se pudo buscar" else "No se pudo buscar.\n$detail"
+    return if (detail == null) failed else "$failed\n$detail"
 }
 
 private fun isRateLimitMessage(message: String): Boolean {

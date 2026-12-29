@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Taolu (套路). Cada idioma tiene este mismo archivo en su carpeta. -->
+<resources>
+    <!-- Pestañas -->
+    <string name="nav_home">होम</string>
+    <string name="nav_search">खोजें</string>
+    <string name="nav_library">लाइब्रेरी</string>
+    <string name="nav_settings">सेटिंग</string>
+    <string name="action_queue">कतार</string>
+
+    <!-- General -->
+    <string name="taolu_cancel">रद्द करें</string>
+    <string name="taolu_save">सेव करें</string>
+    <string name="taolu_delete">हटाएँ</string>
+    <string name="taolu_retry">फिर कोशिश करें</string>
+    <string name="taolu_share">शेयर करें</string>
+    <string name="taolu_audio">ऑडियो</string>
+    <string name="taolu_video">वीडियो</string>
+    <string name="taolu_added_to_queue">कतार में जोड़ा गया</string>
+    <string name="taolu_loading">लोड हो रहा है…</string>
+    <string name="taolu_no_results">“%1$s” के लिए कोई नतीजा नहीं मिला</string>
+
+    <!-- Ficha del video -->
+    <string name="taolu_max_quality">सबसे अच्छी क्वालिटी में वीडियो</string>
+    <string name="taolu_see_qualities">क्वालिटी देखें</string>
+    <string name="taolu_download_audio">ऑडियो डाउनलोड करें (Opus)</string>
+    <string name="taolu_play_video">वीडियो देखें</string>
+
+    <!-- Buscador -->
+    <string name="taolu_search_youtube">YouTube पर खोजें</string>
+    <string name="taolu_clear_text">टेक्स्ट मिटाएँ</string>
+    <string name="taolu_search_hint">कोई वीडियो या गाना खोजें</string>
+    <string name="taolu_searching">खोजा जा रहा है…</string>
+    <string name="taolu_clear_history">इतिहास मिटाएँ</string>
+    <string name="taolu_remove_from_history">इतिहास से हटाएँ</string>
+    <string name="taolu_load_more_failed">और वीडियो लोड नहीं हुए। फिर कोशिश करें</string>
+    <string name="taolu_search_failed">खोज नहीं हो सकी</string>
+    <string name="taolu_search_rate_limited">YouTube ने कुछ समय के लिए खोज रोक दी है (429)। कुछ मिनट इंतज़ार करें।</string>
+    <string name="taolu_untitled">बिना शीर्षक</string>
+
+    <!-- Pegar un enlace -->
+    <string name="taolu_youtube_url">YouTube URL</string>
+    <string name="taolu_invalid_url">सही URL डालें (http/https)</string>
+    <string name="taolu_choose_quality">क्वालिटी चुनें</string>
+    <string name="taolu_no_active_downloads">कोई डाउनलोड नहीं चल रहा</string>
+
+    <!-- Cola y estados -->
+    <string name="taolu_status_queued">कतार में</string>
+    <string name="taolu_status_downloading">डाउनलोड हो रहा है</string>
+    <string name="taolu_status_paused">रुका हुआ</string>
+    <string name="taolu_status_completed">पूरा हुआ</string>
+    <string name="taolu_status_failed">नहीं हो सका</string>
+    <string name="taolu_status_cancelled">रद्द किया गया</string>
+    <string name="taolu_status_waiting_retry">फिर कोशिश के लिए इंतज़ार</string>
+    <string name="taolu_status_preparing">तैयारी हो रही है…</string>
+    <string name="taolu_pause">रोकें</string>
+    <string name="taolu_resume">जारी रखें</string>
+    <string name="taolu_cancel_all">सब रद्द करें</string>
+    <string name="taolu_queue_empty">कतार में कोई डाउनलोड नहीं है।</string>
+
+    <!-- Calidades -->
+    <string name="taolu_searching_qualities">क्वालिटी खोजी जा रही हैं… %1$d से॰</string>
+    <string name="taolu_dont_wait_max">इंतज़ार न करें: सबसे अच्छी क्वालिटी में डाउनलोड करें</string>
+    <string name="taolu_add_max">सबसे अच्छी क्वालिटी में जोड़ें</string>
+    <string name="taolu_not_playable">यह फ़ोन इसे नहीं चला सकता</string>
+    <string name="taolu_qualities_throttled">YouTube अनुरोधों को धीमा कर रहा है। थोड़ा इंतज़ार करें, या इसे कतार में जोड़ें और Taolu खुद फिर कोशिश करेगा।</string>
+    <string name="taolu_no_connection">कनेक्शन नहीं है। अपना नेटवर्क जाँचें।</string>
+    <string name="taolu_qualities_failed">क्वालिटी नहीं मिल सकीं</string>
+    <string name="taolu_qualities_none">YouTube ने इस वीडियो के लिए कोई क्वालिटी नहीं दिखाई</string>
+
+    <!-- Biblioteca -->
+    <string name="taolu_search_by_name">नाम से खोजें</string>
+    <string name="taolu_sort">क्रम से लगाएँ</string>
+    <string name="taolu_sort_name_az">नाम A–Z</string>
+    <string name="taolu_sort_name_za">नाम Z–A</string>
+    <string name="taolu_sort_newest">सबसे नया</string>
+    <string name="taolu_sort_oldest">सबसे पुराना</string>
+    <string name="taolu_sort_largest">सबसे बड़ा</string>
+    <string name="taolu_sort_smallest">सबसे छोटा</string>
+    <string name="taolu_marked_of">%1$d / %2$d</string>
+    <string name="taolu_mark_all">सभी चुनें</string>
+    <string name="taolu_delete_marked">चुने हुए हटाएँ</string>
+    <string name="taolu_clear_marks">चयन हटाएँ</string>
+    <string name="taolu_no_files">%1$s में कोई फ़ाइल नहीं है</string>
+    <string name="taolu_rename">नाम बदलें</string>
+    <string name="taolu_new_name">नया नाम</string>
+    <string name="taolu_upload_to_drive">Drive पर अपलोड करें</string>
+    <string name="taolu_drive_missing">Google Drive ऐप नहीं मिला</string>
+    <string name="taolu_delete_failed">नहीं हटाई जा सकीं: %1$d</string>
+    <string name="taolu_delete_song_title">यह गाना हटाएँ?</string>
+    <string name="taolu_delete_video_title">यह वीडियो हटाएँ?</string>
+    <string name="taolu_delete_many_title">%1$s हटाएँ?</string>
+    <string name="taolu_delete_detail">इससे %1$s जगह खाली होगी। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="taolu_dont_ask_again">दोबारा न पूछें</string>
+    <string name="taolu_ask_again_hint">इसे सेटिंग में फिर से चालू कर सकते हैं।</string>
+
+    <!-- Ajustes -->
+    <string name="taolu_language">भाषा</string>
+    <string name="taolu_language_system">फ़ोन की भाषा</string>
+    <string name="taolu_change">बदलें</string>
+    <string name="taolu_cookies_title">YouTube कुकी</string>
+    <string name="taolu_cookies_saved">कुकी सेव हैं</string>
+    <string name="taolu_cookies_none">कोई कुकी नहीं</string>
+    <string name="taolu_cookies_setup">कुकी सेट करें</string>
+    <string name="taolu_cookies_clear">कुकी मिटाएँ</string>
+    <string name="taolu_cookies_cleared">कुकी मिटाई गईं</string>
+    <string name="taolu_cookies_save">कुकी सेव करें</string>
+    <string name="taolu_cookies_not_found">कोई कुकी नहीं मिली</string>
+    <string name="taolu_audio_folder">ऑडियो फ़ोल्डर</string>
+    <string name="taolu_video_folder">वीडियो फ़ोल्डर</string>
+    <string name="taolu_folder_local_only">सिर्फ़ लोकल स्टोरेज के फ़ोल्डर चलते हैं।</string>
+    <string name="taolu_folder_choose">फ़ोल्डर चुनें</string>
+    <string name="taolu_folder_reset">रीसेट करें</string>
+    <string name="taolu_folder_was_reset">फ़ोल्डर रीसेट हो गया</string>
+    <string name="taolu_folder_unusable">यह फ़ोल्डर इस्तेमाल नहीं हो सकता (यह लोकल स्टोरेज नहीं है)</string>
+    <string name="taolu_audio_folder_saved">ऑडियो फ़ोल्डर सेव हो गया</string>
+    <string name="taolu_video_folder_saved">वीडियो फ़ोल्डर सेव हो गया</string>
+    <string name="taolu_ask_before_delete">हटाने से पहले पूछें</string>
+    <string name="taolu_ask_before_delete_hint">हर फ़ाइल के कूड़ेदान आइकन के लिए। कई फ़ाइलें हटाने पर हमेशा पूछा जाता है।</string>
+
+    <!-- Permisos -->
+    <string name="taolu_permissions_title">अनुमतियाँ चाहिए</string>
+    <string name="taolu_permissions_text">Taolu (套路) को डाउनलोड सेव करने के लिए फ़ाइलों की और प्रगति दिखाने के लिए सूचनाओं की अनुमति चाहिए।</string>
+    <string name="taolu_allow_files">फ़ाइलों की अनुमति दें</string>
+    <string name="taolu_allow_notifications">सूचनाओं की अनुमति दें</string>
+
+    <!-- Compartir desde otra app -->
+    <string name="taolu_share_no_link">कोई लिंक नहीं मिला</string>
+    <string name="taolu_share_not_video">यह लिंक किसी वीडियो का नहीं है। अगर यह प्लेलिस्ट है, तो उसका कोई वीडियो शेयर करें।</string>
+    <string name="taolu_share_needs_permission">पहले Taolu को फ़ाइलों की अनुमति दें, फिर दोबारा शेयर करें</string>
+
+    <!-- Notificaciones -->
+    <string name="taolu_channel_progress">चल रहे डाउनलोड</string>
+    <string name="taolu_channel_progress_desc">डाउनलोड की प्रगति की बिना आवाज़ वाली सूचनाएँ</string>
+    <string name="taolu_channel_status">डाउनलोड की स्थिति</string>
+    <string name="taolu_channel_status_desc">पूरे हुए या असफल डाउनलोड की हल्की सूचनाएँ</string>
+    <string name="taolu_service_title">Taolu डाउनलोड कर रहा है…</string>
+    <string name="taolu_download_completed">डाउनलोड पूरा हुआ</string>
+    <string name="taolu_download_failed">डाउनलोड नहीं हो सका</string>
+    <string name="taolu_unknown_error">अज्ञात गड़बड़ी</string>
+
+    <!-- Pasos y errores de la descarga -->
+    <string name="taolu_starts_soon">कुछ सेकंड में शुरू होगा…</string>
+    <string name="taolu_step_starting">yt-dlp शुरू हो रहा है</string>
+    <string name="taolu_step_waiting">YouTube का इंतज़ार</string>
+    <string name="taolu_step_asking">YouTube से जानकारी ली जा रही है</string>
+    <string name="taolu_step_opening">डाउनलोड खोला जा रहा है</string>
+    <string name="taolu_notice_cut">%1$d%% पर रुका (%2$s) और वहीं से आगे बढ़ा।</string>
+    <string name="taolu_reason_403">YouTube गड़बड़ी 403</string>
+    <string name="taolu_reason_429">YouTube गड़बड़ी 429</string>
+    <string name="taolu_reason_bot">YouTube ने पुष्टि माँगी</string>
+    <string name="taolu_reason_network">कनेक्शन नहीं</string>
+    <string name="taolu_wait_network">कनेक्शन नहीं है। नेटवर्क का इंतज़ार…</string>
+    <string name="taolu_wait_429">YouTube ने कुछ समय के लिए रोक दिया (429)। %1$s बजे फिर कोशिश होगी।</string>
+    <string name="taolu_wait_403">YouTube ने डाउनलोड काट दिया (403)। %1$s बजे फिर कोशिश होगी।</string>
+    <string name="taolu_wait_bot">YouTube ने पुष्टि माँगी (बॉट जाँच)। %1$s बजे फिर कोशिश होगी।</string>
+    <string name="taolu_fail_network">कनेक्शन नहीं है। सारी कोशिशें खत्म (%1$d)। अपना नेटवर्क जाँचें और फिर कोशिश करें।</string>
+    <string name="taolu_fail_429">YouTube ने कुछ समय के लिए रोक दिया (429)। सारी कोशिशें खत्म (%1$d)। कुछ मिनट बाद फिर कोशिश करें।</string>
+    <string name="taolu_fail_403">YouTube ने डाउनलोड काट दिया (403)। सारी कोशिशें खत्म (%1$d)। कुछ घंटे बाद फिर डाउनलोड करें: यह वहीं से आगे बढ़ेगा।</string>
+    <string name="taolu_fail_bot">YouTube ने पुष्टि माँगी (बॉट जाँच)। सारी कोशिशें खत्म (%1$d)। कुछ मिनट बाद फिर कोशिश करें।</string>
+
+    <!-- Cantidades -->
+    <plurals name="taolu_songs">
+        <item quantity="one">%1$d गाना</item>
+        <item quantity="other">%1$d गाने</item>
+    </plurals>
+    <plurals name="taolu_videos">
+        <item quantity="one">%1$d वीडियो</item>
+        <item quantity="other">%1$d वीडियो</item>
+    </plurals>
+</resources>

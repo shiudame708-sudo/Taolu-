@@ -57,12 +57,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.junkfood.seal.R
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.taolu.app.util.RenameUtil
 import com.taolu.app.util.StorageManager
+import com.taolu.app.util.countText
+import com.taolu.app.util.text
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -154,7 +158,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 }
             }
             if (failed > 0) {
-                Toast.makeText(context, "No se pudieron borrar: $failed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.text(R.string.taolu_delete_failed, failed), Toast.LENGTH_SHORT).show()
             }
             refreshTick++
         }
@@ -202,7 +206,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Biblioteca",
+            text = stringResource(R.string.nav_library),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -218,7 +222,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     markedPaths = emptySet()
                     listState.requestScrollToItem(0)
                 },
-                label = { Text("Audio", style = MaterialTheme.typography.labelLarge) },
+                label = { Text(stringResource(R.string.taolu_audio), style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
                 colors = FilterChipDefaults.filterChipColors(
@@ -233,7 +237,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     markedPaths = emptySet()
                     listState.requestScrollToItem(0)
                 },
-                label = { Text("Video", style = MaterialTheme.typography.labelLarge) },
+                label = { Text(stringResource(R.string.taolu_video), style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
                 colors = FilterChipDefaults.filterChipColors(
@@ -255,13 +259,13 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     listState.requestScrollToItem(0)
                 },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Buscar por nombre") },
+                placeholder = { Text(stringResource(R.string.taolu_search_by_name)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Buscar",
+                        contentDescription = stringResource(R.string.nav_search),
                         tint = MaterialTheme.colorScheme.secondary,
                     )
                 },
@@ -270,7 +274,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 IconButton(onClick = { sortMenuExpanded = true }) {
                     Icon(
                         imageVector = Icons.Rounded.Sort,
-                        contentDescription = "Ordenar",
+                        contentDescription = stringResource(R.string.taolu_sort),
                         tint = MaterialTheme.colorScheme.secondary,
                     )
                 }
@@ -280,7 +284,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 ) {
                     LibrarySort.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.label) },
+                            text = { Text(stringResource(option.labelRes)) },
                             onClick = {
                                 sortMode = option
                                 sortMenuExpanded = false
@@ -295,9 +299,10 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         if (files.isNotEmpty()) {
             SummaryRow(
                 text = if (selecting) {
-                    "${markedFiles.size} de ${files.size} · ${totalSize(markedFiles)}"
+                    stringResource(R.string.taolu_marked_of, markedFiles.size, files.size) +
+                        " · ${totalSize(markedFiles)}"
                 } else {
-                    "${countLabel(selectedTab, files.size)} · ${totalSize(files)}"
+                    "${context.countText(selectedTab.countRes, files.size)} · ${totalSize(files)}"
                 },
                 selecting = selecting,
                 onMarkAll = { markedPaths = files.map { it.path }.toSet() },
@@ -317,9 +322,14 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Text(
-                        text = if (searchQuery.isBlank())
-                            "No hay archivos en ${if (selectedTab == LibraryTab.AUDIO) "Audio" else "Video"}"
-                        else "Sin resultados para \"$searchQuery\"",
+                        text = if (searchQuery.isBlank()) {
+                            stringResource(
+                                R.string.taolu_no_files,
+                                stringResource(selectedTab.labelRes),
+                            )
+                        } else {
+                            stringResource(R.string.taolu_no_results, searchQuery)
+                        },
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -367,20 +377,18 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
     }
 }
 
-private enum class LibraryTab { AUDIO, VIDEO }
-
-private enum class LibrarySort(val label: String) {
-    NAME_AZ("Nombre A-Z"),
-    NAME_ZA("Nombre Z-A"),
-    NEWEST("Más reciente"),
-    OLDEST("Más antiguo"),
-    SIZE_DESC("Tamaño mayor"),
-    SIZE_ASC("Tamaño menor"),
+private enum class LibraryTab(val labelRes: Int, val countRes: Int) {
+    AUDIO(R.string.taolu_audio, R.plurals.taolu_songs),
+    VIDEO(R.string.taolu_video, R.plurals.taolu_videos),
 }
 
-private fun countLabel(tab: LibraryTab, count: Int): String = when (tab) {
-    LibraryTab.AUDIO -> if (count == 1) "1 canción" else "$count canciones"
-    LibraryTab.VIDEO -> if (count == 1) "1 video" else "$count videos"
+private enum class LibrarySort(val labelRes: Int) {
+    NAME_AZ(R.string.taolu_sort_name_az),
+    NAME_ZA(R.string.taolu_sort_name_za),
+    NEWEST(R.string.taolu_sort_newest),
+    OLDEST(R.string.taolu_sort_oldest),
+    SIZE_DESC(R.string.taolu_sort_largest),
+    SIZE_ASC(R.string.taolu_sort_smallest),
 }
 
 private fun totalSize(files: List<FileItem>): String =
@@ -414,21 +422,21 @@ private fun SummaryRow(
             IconButton(onClick = onMarkAll) {
                 Icon(
                     imageVector = Icons.Rounded.SelectAll,
-                    contentDescription = "Marcar todos",
+                    contentDescription = stringResource(R.string.taolu_mark_all),
                     tint = MaterialTheme.colorScheme.secondary,
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Rounded.Delete,
-                    contentDescription = "Borrar marcados",
+                    contentDescription = stringResource(R.string.taolu_delete_marked),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
             IconButton(onClick = onClose) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Quitar marcas",
+                    contentDescription = stringResource(R.string.taolu_clear_marks),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -502,7 +510,7 @@ private fun FileItemRow(
                 IconButton(onClick = onRename) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Renombrar",
+                        contentDescription = stringResource(R.string.taolu_rename),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -514,7 +522,7 @@ private fun FileItemRow(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Share,
-                            contentDescription = "Compartir",
+                            contentDescription = stringResource(R.string.taolu_share),
                             tint = MaterialTheme.colorScheme.secondary,
                         )
                     }
@@ -523,14 +531,14 @@ private fun FileItemRow(
                         onDismissRequest = { shareMenuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Subir a Drive") },
+                            text = { Text(stringResource(R.string.taolu_upload_to_drive)) },
                             onClick = {
                                 shareMenuExpanded = false
                                 onUploadToDrive?.invoke()
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Compartir") },
+                            text = { Text(stringResource(R.string.taolu_share)) },
                             onClick = {
                                 shareMenuExpanded = false
                                 onShare()
@@ -541,7 +549,7 @@ private fun FileItemRow(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
-                        contentDescription = "Borrar",
+                        contentDescription = stringResource(R.string.taolu_delete),
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -585,6 +593,7 @@ private fun DeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: (stopAsking: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     var stopAsking by remember { mutableStateOf(false) }
     val single = files.singleOrNull()
 
@@ -593,9 +602,12 @@ private fun DeleteDialog(
         title = {
             Text(
                 when {
-                    single == null -> "¿Borrar ${countLabel(tab, files.size)}?"
-                    tab == LibraryTab.AUDIO -> "¿Borrar esta canción?"
-                    else -> "¿Borrar este video?"
+                    single == null -> stringResource(
+                        R.string.taolu_delete_many_title,
+                        context.countText(tab.countRes, files.size),
+                    )
+                    tab == LibraryTab.AUDIO -> stringResource(R.string.taolu_delete_song_title)
+                    else -> stringResource(R.string.taolu_delete_video_title)
                 },
             )
         },
@@ -604,7 +616,7 @@ private fun DeleteDialog(
                 if (single != null) {
                     Text(text = single.name, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                Text("Se liberan ${totalSize(files)}. No se puede deshacer.")
+                Text(stringResource(R.string.taolu_delete_detail, totalSize(files)))
                 if (canStopAsking) {
                     Row(
                         modifier = Modifier
@@ -613,11 +625,11 @@ private fun DeleteDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = stopAsking, onCheckedChange = { stopAsking = it })
-                        Text("No volver a preguntar")
+                        Text(stringResource(R.string.taolu_dont_ask_again))
                     }
                     if (stopAsking) {
                         Text(
-                            text = "Puedes volver a activarlo en Ajustes.",
+                            text = stringResource(R.string.taolu_ask_again_hint),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -633,7 +645,7 @@ private fun DeleteDialog(
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
             ) {
-                Text("Borrar")
+                Text(stringResource(R.string.taolu_delete))
             }
         },
         dismissButton = {
@@ -641,7 +653,7 @@ private fun DeleteDialog(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Text("Cancelar")
+                Text(stringResource(R.string.taolu_cancel))
             }
         },
     )
@@ -658,13 +670,13 @@ private fun RenameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Renombrar") },
+        title = { Text(stringResource(R.string.taolu_rename)) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                label = { Text("Nuevo nombre") },
+                label = { Text(stringResource(R.string.taolu_new_name)) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -677,7 +689,7 @@ private fun RenameDialog(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Text("Guardar")
+                Text(stringResource(R.string.taolu_save))
             }
         },
         dismissButton = {
@@ -685,7 +697,7 @@ private fun RenameDialog(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Text("Cancelar")
+                Text(stringResource(R.string.taolu_cancel))
             }
         },
     )
@@ -709,7 +721,9 @@ private fun openFile(context: android.content.Context, file: File) {
 }
 
 private fun shareFile(context: android.content.Context, file: File) {
-    context.startActivity(Intent.createChooser(buildSendIntent(context, file), "Compartir"))
+    context.startActivity(
+        Intent.createChooser(buildSendIntent(context, file), context.text(R.string.taolu_share)),
+    )
 }
 
 /** Abre la pantalla de subida de la app de Drive, donde se elige la carpeta. */
@@ -718,7 +732,7 @@ private fun uploadToDrive(context: android.content.Context, file: File) {
     try {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No encontré la app de Google Drive", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.text(R.string.taolu_drive_missing), Toast.LENGTH_SHORT).show()
     }
 }
 

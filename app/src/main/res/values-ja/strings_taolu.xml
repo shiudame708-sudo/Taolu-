@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Taolu (套路). Cada idioma tiene este mismo archivo en su carpeta. -->
+<resources>
+    <!-- Pestañas -->
+    <string name="nav_home">ホーム</string>
+    <string name="nav_search">検索</string>
+    <string name="nav_library">ライブラリ</string>
+    <string name="nav_settings">設定</string>
+    <string name="action_queue">キュー</string>
+
+    <!-- General -->
+    <string name="taolu_cancel">キャンセル</string>
+    <string name="taolu_save">保存</string>
+    <string name="taolu_delete">削除</string>
+    <string name="taolu_retry">再試行</string>
+    <string name="taolu_share">共有</string>
+    <string name="taolu_audio">オーディオ</string>
+    <string name="taolu_video">動画</string>
+    <string name="taolu_added_to_queue">キューに追加しました</string>
+    <string name="taolu_loading">読み込み中…</string>
+    <string name="taolu_no_results">「%1$s」の検索結果はありません</string>
+
+    <!-- Ficha del video -->
+    <string name="taolu_max_quality">最高画質で動画を保存</string>
+    <string name="taolu_see_qualities">画質を見る</string>
+    <string name="taolu_download_audio">音声を保存 (Opus)</string>
+    <string name="taolu_play_video">動画を見る</string>
+
+    <!-- Buscador -->
+    <string name="taolu_search_youtube">YouTube を検索</string>
+    <string name="taolu_clear_text">テキストを消去</string>
+    <string name="taolu_search_hint">動画や曲を検索しましょう</string>
+    <string name="taolu_searching">検索中…</string>
+    <string name="taolu_clear_history">履歴を消去</string>
+    <string name="taolu_remove_from_history">履歴から削除</string>
+    <string name="taolu_load_more_failed">続きを読み込めませんでした。再試行</string>
+    <string name="taolu_search_failed">検索できませんでした</string>
+    <string name="taolu_search_rate_limited">YouTube が検索を一時的に制限しています (429)。数分待ってください。</string>
+    <string name="taolu_untitled">タイトルなし</string>
+
+    <!-- Pegar un enlace -->
+    <string name="taolu_youtube_url">YouTube の URL</string>
+    <string name="taolu_invalid_url">有効な URL を入力してください (http/https)</string>
+    <string name="taolu_choose_quality">画質を選択</string>
+    <string name="taolu_no_active_downloads">進行中のダウンロードはありません</string>
+
+    <!-- Cola y estados -->
+    <string name="taolu_status_queued">待機中</string>
+    <string name="taolu_status_downloading">ダウンロード中</string>
+    <string name="taolu_status_paused">一時停止中</string>
+    <string name="taolu_status_completed">完了</string>
+    <string name="taolu_status_failed">失敗</string>
+    <string name="taolu_status_cancelled">キャンセル済み</string>
+    <string name="taolu_status_waiting_retry">再試行を待っています</string>
+    <string name="taolu_status_preparing">準備中…</string>
+    <string name="taolu_pause">一時停止</string>
+    <string name="taolu_resume">再開</string>
+    <string name="taolu_cancel_all">すべてキャンセル</string>
+    <string name="taolu_queue_empty">キューにダウンロードはありません。</string>
+
+    <!-- Calidades -->
+    <string name="taolu_searching_qualities">画質を確認中… %1$d 秒</string>
+    <string name="taolu_dont_wait_max">待たずに最高画質で保存</string>
+    <string name="taolu_add_max">最高画質で追加</string>
+    <string name="taolu_not_playable">この端末では再生できません</string>
+    <string name="taolu_qualities_throttled">YouTube がリクエストを制限しています。しばらく待つか、キューに追加すれば Taolu が自動で再試行します。</string>
+    <string name="taolu_no_connection">接続がありません。ネットワークを確認してください。</string>
+    <string name="taolu_qualities_failed">画質を取得できませんでした</string>
+    <string name="taolu_qualities_none">この動画の画質情報が YouTube から返されませんでした</string>
+
+    <!-- Biblioteca -->
+    <string name="taolu_search_by_name">名前で検索</string>
+    <string name="taolu_sort">並べ替え</string>
+    <string name="taolu_sort_name_az">名前 (昇順)</string>
+    <string name="taolu_sort_name_za">名前 (降順)</string>
+    <string name="taolu_sort_newest">新しい順</string>
+    <string name="taolu_sort_oldest">古い順</string>
+    <string name="taolu_sort_largest">サイズの大きい順</string>
+    <string name="taolu_sort_smallest">サイズの小さい順</string>
+    <string name="taolu_marked_of">%1$d / %2$d</string>
+    <string name="taolu_mark_all">すべて選択</string>
+    <string name="taolu_delete_marked">選択した項目を削除</string>
+    <string name="taolu_clear_marks">選択を解除</string>
+    <string name="taolu_no_files">%1$sにファイルはありません</string>
+    <string name="taolu_rename">名前を変更</string>
+    <string name="taolu_new_name">新しい名前</string>
+    <string name="taolu_upload_to_drive">ドライブにアップロード</string>
+    <string name="taolu_drive_missing">Google ドライブ アプリが見つかりません</string>
+    <string name="taolu_delete_failed">削除できませんでした: %1$d</string>
+    <string name="taolu_delete_song_title">この曲を削除しますか？</string>
+    <string name="taolu_delete_video_title">この動画を削除しますか？</string>
+    <string name="taolu_delete_many_title">%1$sを削除しますか？</string>
+    <string name="taolu_delete_detail">%1$s の空きができます。元に戻すことはできません。</string>
+    <string name="taolu_dont_ask_again">今後確認しない</string>
+    <string name="taolu_ask_again_hint">設定でいつでも元に戻せます。</string>
+
+    <!-- Ajustes -->
+    <string name="taolu_language">言語</string>
+    <string name="taolu_language_system">端末の言語</string>
+    <string name="taolu_change">変更</string>
+    <string name="taolu_cookies_title">YouTube の Cookie</string>
+    <string name="taolu_cookies_saved">Cookie を保存済み</string>
+    <string name="taolu_cookies_none">Cookie なし</string>
+    <string name="taolu_cookies_setup">Cookie を設定</string>
+    <string name="taolu_cookies_clear">Cookie を削除</string>
+    <string name="taolu_cookies_cleared">Cookie を削除しました</string>
+    <string name="taolu_cookies_save">Cookie を保存</string>
+    <string name="taolu_cookies_not_found">Cookie が見つかりませんでした</string>
+    <string name="taolu_audio_folder">オーディオのフォルダ</string>
+    <string name="taolu_video_folder">動画のフォルダ</string>
+    <string name="taolu_folder_local_only">ローカル ストレージのフォルダのみ使用できます。</string>
+    <string name="taolu_folder_choose">フォルダを選択</string>
+    <string name="taolu_folder_reset">リセット</string>
+    <string name="taolu_folder_was_reset">フォルダをリセットしました</string>
+    <string name="taolu_folder_unusable">このフォルダは使用できません (ローカル ストレージではありません)</string>
+    <string name="taolu_audio_folder_saved">オーディオのフォルダを保存しました</string>
+    <string name="taolu_video_folder_saved">動画のフォルダを保存しました</string>
+    <string name="taolu_ask_before_delete">削除する前に確認</string>
+    <string name="taolu_ask_before_delete_hint">各ファイルのゴミ箱アイコンに適用されます。複数を削除するときは常に確認します。</string>
+
+    <!-- Permisos -->
+    <string name="taolu_permissions_title">権限が必要です</string>
+    <string name="taolu_permissions_text">Taolu (套路) では、ダウンロードの保存にファイルへのアクセス、進行状況の表示に通知の許可が必要です。</string>
+    <string name="taolu_allow_files">ファイルへのアクセスを許可</string>
+    <string name="taolu_allow_notifications">通知を許可</string>
+
+    <!-- Compartir desde otra app -->
+    <string name="taolu_share_no_link">リンクが見つかりませんでした</string>
+    <string name="taolu_share_not_video">このリンクは動画ではありません。再生リストの場合は、その中の動画を共有してください。</string>
+    <string name="taolu_share_needs_permission">先に Taolu にファイルへのアクセスを許可してから、もう一度共有してください</string>
+
+    <!-- Notificaciones -->
+    <string name="taolu_channel_progress">進行中のダウンロード</string>
+    <string name="taolu_channel_progress_desc">ダウンロードの進行状況を知らせるサイレント通知</string>
+    <string name="taolu_channel_status">ダウンロードの状態</string>
+    <string name="taolu_channel_status_desc">ダウンロードの完了や失敗を控えめに知らせる通知</string>
+    <string name="taolu_service_title">Taolu でダウンロード中…</string>
+    <string name="taolu_download_completed">ダウンロードが完了しました</string>
+    <string name="taolu_download_failed">ダウンロードに失敗しました</string>
+    <string name="taolu_unknown_error">不明なエラー</string>
+
+    <!-- Pasos y errores de la descarga -->
+    <string name="taolu_starts_soon">数秒後に始まります…</string>
+    <string name="taolu_step_starting">yt-dlp を起動中</string>
+    <string name="taolu_step_waiting">YouTube の応答を待っています</string>
+    <string name="taolu_step_asking">YouTube に問い合わせ中</string>
+    <string name="taolu_step_opening">ダウンロードを開始中</string>
+    <string name="taolu_notice_cut">%1$d%% で中断し (%2$s)、そこから再開しました。</string>
+    <string name="taolu_reason_403">YouTube エラー 403</string>
+    <string name="taolu_reason_429">YouTube エラー 429</string>
+    <string name="taolu_reason_bot">YouTube が確認を要求</string>
+    <string name="taolu_reason_network">接続なし</string>
+    <string name="taolu_wait_network">接続がありません。ネットワークを待っています…</string>
+    <string name="taolu_wait_429">YouTube に一時的に制限されました (429)。%1$s に再試行します。</string>
+    <string name="taolu_wait_403">YouTube にダウンロードを中断されました (403)。%1$s に再試行します。</string>
+    <string name="taolu_wait_bot">YouTube が確認を求めています (ボット チェック)。%1$s に再試行します。</string>
+    <string name="taolu_fail_network">接続がありません。再試行の上限に達しました (%1$d)。ネットワークを確認してもう一度お試しください。</string>
+    <string name="taolu_fail_429">YouTube に一時的に制限されました (429)。再試行の上限に達しました (%1$d)。数分待ってからもう一度お試しください。</string>
+    <string name="taolu_fail_403">YouTube にダウンロードを中断されました (403)。再試行の上限に達しました (%1$d)。数時間後にもう一度ダウンロードすると、続きから再開します。</string>
+    <string name="taolu_fail_bot">YouTube が確認を求めています (ボット チェック)。再試行の上限に達しました (%1$d)。数分待ってからもう一度お試しください。</string>
+
+    <!-- Cantidades -->
+    <plurals name="taolu_songs">
+        <item quantity="other">%1$d 曲</item>
+    </plurals>
+    <plurals name="taolu_videos">
+        <item quantity="other">%1$d 本の動画</item>
+    </plurals>
+</resources>
