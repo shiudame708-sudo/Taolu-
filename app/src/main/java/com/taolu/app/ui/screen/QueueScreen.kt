@@ -1,0 +1,169 @@
+/*
+ * Forked from Seal (GPL-3.0) by junkfood02.
+ * Modified for Taolu (套路) - com.taolu.app.
+ */
+package com.taolu.app.ui.screen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.junkfood.seal.R
+import com.junkfood.seal.download.SequentialDownloadEngine
+import com.junkfood.seal.download.SequentialDownloadViewModel
+
+@Composable
+fun QueueScreen(viewModel: SequentialDownloadViewModel) {
+    val context = LocalContext.current
+    val activeJob by viewModel.activeJob.collectAsState()
+    val pendingJobs by viewModel.pendingJobs.collectAsState()
+
+    val hasActive = activeJob != null
+    val isPaused = activeJob?.status == SequentialDownloadEngine.Status.PAUSED
+    val hasAny = hasActive || pendingJobs.isNotEmpty()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!isPaused) {
+                OutlinedButton(
+                    onClick = { viewModel.pauseActive(context) },
+                    enabled = hasActive,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = "Pausar")
+                }
+            } else {
+                Button(
+                    onClick = { viewModel.resumeQueue(context) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = "Reanudar")
+                }
+            }
+            OutlinedButton(
+                onClick = { viewModel.cancelAll(context) },
+                enabled = hasAny,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(text = "Cancelar todo")
+            }
+        }
+
+        if (!hasAny) {
+            Text(
+                text = "No hay descargas en cola.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                activeJob?.let { job ->
+                    item(key = "active_${job.id}") {
+                        JobCard(job = job, isActive = true)
+                    }
+                }
+                items(pendingJobs, key = { it.id }) { job ->
+                    JobCard(job = job, isActive = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JobCard(
+    job: SequentialDownloadEngine.JobItem,
+    isActive: Boolean,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = job.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = statusLabel(job, isActive),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (isActive) {
+                Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { job.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                job.error?.takeIf { it.isNotBlank() }?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun statusLabel(
+    job: SequentialDownloadEngine.JobItem,
+    isActive: Boolean,
+): String {
+    val base = when (job.status) {
+        SequentialDownloadEngine.Status.QUEUED -> "En cola"
+        SequentialDownloadEngine.Status.RUNNING ->
+            if (isActive) "Descargando ${(job.progress * 100).toInt().coerceIn(0, 100)}%" else "Descargando"
+        SequentialDownloadEngine.Status.PAUSED -> "En pausa"
+        SequentialDownloadEngine.Status.COMPLETED -> "Completada"
+        SequentialDownloadEngine.Status.FAILED -> "Fallida"
+        SequentialDownloadEngine.Status.CANCELLED -> "Cancelada"
+    }
+    return base
+}
