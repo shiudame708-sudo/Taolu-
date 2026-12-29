@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var showCookies by remember { mutableStateOf(false) }
     var cookiesTick by remember { mutableStateOf(0) }
     var dirTick by remember { mutableStateOf(0) }
+    var asksBeforeDelete by remember { mutableStateOf(StorageManager.asksBeforeDelete(context)) }
 
     fun showMessage(msg: String) {
         scope.launch { snackbarHostState.showSnackbar(msg) }
@@ -276,6 +279,42 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             Text("Restablecer", style = MaterialTheme.typography.labelLarge)
                         }
                     }
+                }
+            }
+
+            // Biblioteca
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Preguntar antes de borrar",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Para la canequita de cada archivo. Al borrar varios siempre pregunta.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = asksBeforeDelete,
+                        onCheckedChange = { ask ->
+                            asksBeforeDelete = ask
+                            StorageManager.setAsksBeforeDelete(context, ask)
+                        },
+                    )
                 }
             }
         }
