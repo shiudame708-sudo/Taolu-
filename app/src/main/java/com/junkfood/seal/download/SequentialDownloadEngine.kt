@@ -7,6 +7,8 @@ package com.junkfood.seal.download
 import android.content.Context
 import android.content.Intent
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
@@ -75,6 +77,8 @@ object SequentialDownloadEngine {
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
     // Bot check backoff: 3, 10, 30 min
     private val BOT_CHECK_RETRY_DELAYS_MS = longArrayOf(180_000L, 600_000L, 1_800_000L)
+    // Errno 7 (DNS/red) backoff: 5, 15, 30 s
+    private val NETWORK_RETRY_DELAYS_MS = longArrayOf(5_000L, 15_000L, 30_000L)
 
     private val downloadsSinceBotCheck = AtomicInteger(0)
     @Volatile private var lastBotCheckAtMs: Long = 0L
@@ -231,6 +235,7 @@ object SequentialDownloadEngine {
     private suspend fun runItem(context: Context, item: JobItem): Boolean {
         var attempt = 0
         var botCheckAttempt = 0
+        var networkAttempt = 0
         while (true) {
             val notifId = item.id.hashCode()
             val outDir = File(item.outputDirPath).apply { mkdirs() }
@@ -263,6 +268,7 @@ object SequentialDownloadEngine {
                 addOption("--no-mtime")
                 addOption("--newline")
                 addOption("--sleep-requests", "1")
+                addOption("--retry-sleep", "5")
                 if (poTokenResult != null) {
                     addOption(
                         "--extractor-args",
@@ -336,6 +342,16 @@ object SequentialDownloadEngine {
                         NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
                         return true
                     }
+                    if (isNetworkError(msg)) {
+                        val handled = handleNetworkError(context, item, notifId, networkAttempt)
+                        if (handled == RateLimitAction.RETRY) {
+                            networkAttempt++
+                            continue
+                        }
+                        _activeJob.value = current.copy(status = Status.FAILED, error = networkErrorMessage(networkAttempt))
+                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                        return false
+                    }
                     NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
                     _activeJob.value = current.copy(status = Status.FAILED, error = msg)
                     return false
@@ -367,6 +383,16 @@ object SequentialDownloadEngine {
                     NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
                     return true
                 }
+                if (isNetworkError(msg)) {
+                    val handled = handleNetworkError(context, item, notifId, networkAttempt)
+                    if (handled == RateLimitAction.RETRY) {
+                        networkAttempt++
+                        continue
+                    }
+                    _activeJob.value = current.copy(status = Status.FAILED, error = networkErrorMessage(networkAttempt))
+                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                    return false
+                }
                 NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
                 _activeJob.value = current.copy(status = Status.FAILED, error = msg)
                 return false
@@ -389,6 +415,56 @@ object SequentialDownloadEngine {
         return lower.contains("not a bot") ||
             lower.contains("sign in to confirm")
     }
+
+    private fun isNetworkError(message: String): Boolean {
+        val lower = message.lowercase()
+        return lower.contains("errno 7") ||
+            lower.contains("failed to resolve") ||
+            lower.contains("name or service not known") ||
+            lower.contains("temporary failure in name resolution") ||
+            lower.contains("no address associated with hostname") ||
+            lower.contains("network is unreachable")
+    }
+
+    private suspend fun handleNetworkError(
+        context: Context,
+        item: JobItem,
+        notifId: Int,
+        attempt: Int,
+    ): RateLimitAction {
+        if (attempt >= NETWORK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
+
+        val message = "Sin conexión o DNS falló. Esperando red..."
+        _activeJob.value = _activeJob.value?.copy(
+            status = Status.PAUSED,
+            error = message,
+        )
+        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+
+        waitForValidatedNetwork(context, maxWaitMs = 60_000L)
+
+        delay(NETWORK_RETRY_DELAYS_MS[attempt])
+        return RateLimitAction.RETRY
+    }
+
+    private suspend fun waitForValidatedNetwork(context: Context, maxWaitMs: Long) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < maxWaitMs) {
+            val network = cm.activeNetwork ?: run {
+                delay(2_000L)
+                return@run null
+            }
+            val caps = cm.getNetworkCapabilities(network)
+            val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            if (validated) return
+            delay(2_000L)
+        }
+    }
+
+    private fun networkErrorMessage(attempt: Int): String =
+        "Sin conexión o fallo de DNS (Errno 7). Reintentos agotados ($attempt). Revisa tu red y reintenta."
 
     private suspend fun handleRateLimit(
         context: Context,
