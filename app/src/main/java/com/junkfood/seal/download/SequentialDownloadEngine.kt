@@ -39,6 +39,14 @@ import kotlinx.coroutines.sync.withLock
 
 object SequentialDownloadEngine {
 
+    // El PO Token aún no funciona y puede retrasar cada descarga hasta 30 s o más.
+    // Volver a true solo cuando PoTokenWebView lea bien las respuestas de YouTube.
+    private const val PO_TOKEN_ENABLED = false
+
+    // Una sola notificación: el progreso ocupa la del servicio en primer plano
+    private const val PROGRESS_NOTIFICATION_ID = NotificationUtil.SERVICE_NOTIFICATION_ID
+    private const val NOTIFICATION_INTERVAL_MS = 500L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private val queue = ConcurrentLinkedDeque<JobItem>()
@@ -132,11 +140,15 @@ object SequentialDownloadEngine {
         if (current.status != Status.RUNNING) return
         interruptedId = current.id
         pauseRequested = true
-        _activeJob.value = current.copy(status = Status.PAUSED)
+        _activeJob.value = current.copy(
+            status = Status.PAUSED,
+            speedBytesPerSec = null,
+            etaSeconds = null,
+        )
         runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
         NotificationUtil.updateProgress(
             context = context.applicationContext,
-            notificationId = current.id.hashCode(),
+            notificationId = PROGRESS_NOTIFICATION_ID,
             title = current.title,
             progress = (current.progress * 100).toInt().coerceIn(0, 100),
             indeterminate = true,
@@ -201,9 +213,11 @@ object SequentialDownloadEngine {
 
     fun cancelAll(context: Context, serviceClass: Class<*>? = null) {
         val current = _activeJob.value
+        val paused: JobItem?
         synchronized(stateLock) {
             generation++
             pauseRequested = false
+            paused = pausedItem
             pausedItem = null
             interruptedId = null
             queue.clear()
@@ -216,11 +230,13 @@ object SequentialDownloadEngine {
         syncQueue()
         current?.let {
             runCatching { YoutubeDL.getInstance().destroyProcessById(it.id) }
-            NotificationUtil.cancelNotification(it.id.hashCode())
+            deletePartialFiles(it)
         }
+        paused?.let { deletePartialFiles(it) }
         serviceClass?.let {
             context.applicationContext.stopService(Intent(context.applicationContext, it))
         }
+        NotificationUtil.cancelNotification(PROGRESS_NOTIFICATION_ID)
     }
 
     /** Quita la pausa y devuelve al frente de la cola la descarga pausada, si la hay. */
@@ -237,10 +253,47 @@ object SequentialDownloadEngine {
     private fun holdPaused(item: JobItem) {
         synchronized(stateLock) {
             interruptedId = null
-            val queued = item.copy(status = Status.QUEUED)
+            val queued = latest(item).copy(status = Status.QUEUED)
             if (pauseRequested) pausedItem = queued else queue.addFirst(queued)
         }
         syncQueue()
+    }
+
+    /** El estado más reciente de [item], para no perder el progreso al pausar o reintentar. */
+    private fun latest(item: JobItem): JobItem =
+        _activeJob.value?.takeIf { it.id == item.id } ?: item
+
+    /**
+     * Borra lo que quedó a medias de [item]. Los archivos ya terminados no se tocan:
+     * solo .part, .ytdl, temporales y pistas sueltas sin unir (por ejemplo ".f137.mp4").
+     */
+    private fun deletePartialFiles(item: JobItem) {
+        val dir = File(item.outputDirPath)
+        File(dir, sidecarName(item)).delete()
+        val marker = "[${extractYouTubeVideoId(item.url) ?: return}]"
+        val looseTrack = Regex("""\.f[\w-]+\.\w+""")
+        dir.listFiles { f -> f.isFile && f.name.contains(marker) }?.forEach { file ->
+            val suffix = file.name.substringAfterLast(marker)
+            val isPartial = suffix.contains(".part") ||
+                suffix.endsWith(".ytdl") ||
+                suffix.startsWith(".temp.") ||
+                looseTrack.matches(suffix)
+            if (isPartial) file.delete()
+        }
+    }
+
+    private fun sidecarName(item: JobItem): String = ".taolu_${item.id.hashCode()}.url"
+
+    private fun showWaiting(context: Context, title: String, message: String) {
+        NotificationUtil.updateProgress(
+            context,
+            PROGRESS_NOTIFICATION_ID,
+            title,
+            0,
+            indeterminate = true,
+            paused = false,
+            detail = message,
+        )
     }
 
     private fun wasPaused(item: JobItem): Boolean =
@@ -264,6 +317,9 @@ object SequentialDownloadEngine {
                             if (queue.isNotEmpty()) {
                                 // Entre descargas no hay ninguna activa que pausar
                                 _activeJob.value = null
+                                queue.peek()?.let {
+                                    showWaiting(context, it.title, "Empieza en unos segundos…")
+                                }
                                 val sleepMs = computeDelayBetweenDownloadsMs()
                                 delay(sleepMs)
                             }
@@ -311,6 +367,7 @@ object SequentialDownloadEngine {
         if (restart) startIfNeeded(context, serviceClass)
         if (stopService) {
             serviceClass?.let { context.stopService(Intent(context, it)) }
+            NotificationUtil.cancelNotification(PROGRESS_NOTIFICATION_ID)
         }
     }
 
@@ -337,6 +394,7 @@ object SequentialDownloadEngine {
         var attempt = 0
         var botCheckAttempt = 0
         var networkAttempt = 0
+        var lastNotificationAtMs = 0L
         DownloadProgressTracker.resetStats()
         while (true) {
             if (pauseRequested) {
@@ -345,29 +403,21 @@ object SequentialDownloadEngine {
             }
             val notifId = item.id.hashCode()
             val outDir = File(item.outputDirPath).apply { mkdirs() }
-            val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
+            val sidecar = File(outDir, sidecarName(item)).apply { writeText(item.url) }
 
-            val current = item.copy(
+            // Conserva el progreso ya logrado: al reanudar no vuelve a 0 %
+            val current = latest(item).copy(
                 status = Status.RUNNING,
                 error = null,
-                totalBytes = null,
-                downloadedBytes = null,
                 speedBytesPerSec = null,
                 etaSeconds = null,
             )
             _activeJob.value = current
 
-            NotificationUtil.updateProgress(
-                context,
-                notifId,
-                item.title,
-                0,
-                indeterminate = true,
-                paused = false,
-            )
+            showWaiting(context, item.title, "Preparando…")
 
             val videoId = extractYouTubeVideoId(item.url)
-            val poTokenResult = if (videoId != null) {
+            val poTokenResult = if (PO_TOKEN_ENABLED && videoId != null) {
                 runCatching { PoTokenProviderImpl.getWebClientPoToken(videoId, context) }.getOrNull()
             } else {
                 null
@@ -413,7 +463,7 @@ object SequentialDownloadEngine {
             }?.map { it.absolutePath }?.toSet() ?: emptySet()
 
             // Pausa o cancelación pedidas antes de que yt-dlp arrancara
-            throwIfCancelled(notifId)
+            throwIfCancelled(item)
             if (wasPaused(item)) {
                 holdPaused(item)
                 return false
@@ -431,21 +481,28 @@ object SequentialDownloadEngine {
                     val active = _activeJob.value
                     // Líneas tardías tras pausar o cancelar no deben pisar el estado
                     if (active != null && active.id == item.id && active.status == Status.RUNNING) {
-                        _activeJob.value = active.copy(
-                            progress = pct / 100f,
+                        val updated = active.copy(
+                            progress = if (pct > 0f) pct / 100f else active.progress,
                             totalBytes = stats?.totalBytes ?: active.totalBytes,
                             downloadedBytes = stats?.downloadedBytes ?: active.downloadedBytes,
                             speedBytesPerSec = stats?.speedBytesPerSec ?: active.speedBytesPerSec,
                             etaSeconds = stats?.etaSeconds ?: active.etaSeconds,
                         )
-                        NotificationUtil.updateProgress(
-                            context,
-                            notifId,
-                            item.title,
-                            pct.toInt(),
-                            pct <= 0f,
-                            paused = false,
-                        )
+                        _activeJob.value = updated
+                        // Android descarta avisos si llegan demasiado seguidos
+                        val now = System.currentTimeMillis()
+                        if (pct > 0f && now - lastNotificationAtMs >= NOTIFICATION_INTERVAL_MS) {
+                            lastNotificationAtMs = now
+                            NotificationUtil.updateProgress(
+                                context,
+                                PROGRESS_NOTIFICATION_ID,
+                                item.title,
+                                pct.toInt(),
+                                indeterminate = false,
+                                paused = false,
+                                detail = progressDetail(updated),
+                            )
+                        }
                     }
                 }
                 if (res.exitCode == 0) {
@@ -458,13 +515,13 @@ object SequentialDownloadEngine {
                     return false
                 } else {
                     val msg = res.out ?: "Exit code ${res.exitCode}"
-                    throwIfCancelled(notifId)
+                    throwIfCancelled(item)
                     if (wasPaused(item)) {
                         holdPaused(item)
                         return false
                     }
                     if (isBotCheck(msg)) {
-                        val action = handleBotCheck(context, item, notifId, botCheckAttempt)
+                        val action = handleBotCheck(context, item, botCheckAttempt)
                         if (action == RateLimitAction.RETRY) {
                             botCheckAttempt++
                             continue
@@ -474,7 +531,7 @@ object SequentialDownloadEngine {
                         return true
                     }
                     if (isRateLimited(msg)) {
-                        val handled = handleRateLimit(context, item, notifId, attempt)
+                        val handled = handleRateLimit(context, item, attempt)
                         if (handled == RateLimitAction.RETRY) {
                             attempt++
                             continue
@@ -484,7 +541,7 @@ object SequentialDownloadEngine {
                         return true
                     }
                     if (isNetworkError(msg)) {
-                        val handled = handleNetworkError(context, item, notifId, networkAttempt)
+                        val handled = handleNetworkError(context, item, networkAttempt)
                         if (handled == RateLimitAction.RETRY) {
                             networkAttempt++
                             continue
@@ -501,13 +558,13 @@ object SequentialDownloadEngine {
                 throw ce
             } catch (t: Throwable) {
                 val msg = t.message ?: t::class.java.simpleName
-                throwIfCancelled(notifId)
+                throwIfCancelled(item)
                 if (wasPaused(item)) {
                     holdPaused(item)
                     return false
                 }
                 if (isBotCheck(msg)) {
-                    val action = handleBotCheck(context, item, notifId, botCheckAttempt)
+                    val action = handleBotCheck(context, item, botCheckAttempt)
                     if (action == RateLimitAction.RETRY) {
                         botCheckAttempt++
                         continue
@@ -517,7 +574,7 @@ object SequentialDownloadEngine {
                     return true
                 }
                 if (isRateLimited(msg)) {
-                    val handled = handleRateLimit(context, item, notifId, attempt)
+                    val handled = handleRateLimit(context, item, attempt)
                     if (handled == RateLimitAction.RETRY) {
                         attempt++
                         continue
@@ -527,7 +584,7 @@ object SequentialDownloadEngine {
                     return true
                 }
                 if (isNetworkError(msg)) {
-                    val handled = handleNetworkError(context, item, notifId, networkAttempt)
+                    val handled = handleNetworkError(context, item, networkAttempt)
                     if (handled == RateLimitAction.RETRY) {
                         networkAttempt++
                         continue
@@ -544,11 +601,24 @@ object SequentialDownloadEngine {
     }
 
     /** Al cancelar, yt-dlp muere con error: no es un fallo y no debe avisarse como tal. */
-    private suspend fun throwIfCancelled(notifId: Int) {
+    private suspend fun throwIfCancelled(item: JobItem) {
         if (!currentCoroutineContext().isActive) {
-            NotificationUtil.cancelNotification(notifId)
+            deletePartialFiles(item)
+            NotificationUtil.cancelNotification(PROGRESS_NOTIFICATION_ID)
             throw CancellationException("Descarga cancelada")
         }
+    }
+
+    /** "12.00 MB / 27.00 MB · 2.10 MB/s · 00:07", con lo que se sepa en cada momento. */
+    private fun progressDetail(job: JobItem): String? {
+        val parts = mutableListOf<String>()
+        job.totalBytes?.let { total ->
+            val done = DownloadProgressTracker.formatBytes(job.downloadedBytes ?: 0L)
+            parts += "$done / ${DownloadProgressTracker.formatBytes(total)}"
+        }
+        job.speedBytesPerSec?.let { parts += DownloadProgressTracker.formatSpeed(it) }
+        job.etaSeconds?.let { parts += DownloadProgressTracker.formatEta(it) }
+        return parts.joinToString(" · ").ifEmpty { null }
     }
 
     private enum class RateLimitAction { RETRY, FAIL }
@@ -580,7 +650,6 @@ object SequentialDownloadEngine {
     private suspend fun handleNetworkError(
         context: Context,
         item: JobItem,
-        notifId: Int,
         attempt: Int,
     ): RateLimitAction {
         if (attempt >= NETWORK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
@@ -590,7 +659,7 @@ object SequentialDownloadEngine {
             status = Status.PAUSED,
             error = message,
         )
-        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+        showWaiting(context, item.title, message)
 
         waitForValidatedNetwork(context, maxWaitMs = 60_000L)
 
@@ -620,7 +689,6 @@ object SequentialDownloadEngine {
     private suspend fun handleRateLimit(
         context: Context,
         item: JobItem,
-        notifId: Int,
         attempt: Int,
     ): RateLimitAction {
         if (attempt >= RATE_LIMIT_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
@@ -634,7 +702,7 @@ object SequentialDownloadEngine {
             status = Status.PAUSED,
             error = message,
         )
-        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+        showWaiting(context, item.title, message)
         delay(waitMs)
         return RateLimitAction.RETRY
     }
@@ -642,7 +710,6 @@ object SequentialDownloadEngine {
     private suspend fun handleBotCheck(
         context: Context,
         item: JobItem,
-        notifId: Int,
         attempt: Int,
     ): RateLimitAction {
         if (attempt >= BOT_CHECK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
@@ -656,7 +723,7 @@ object SequentialDownloadEngine {
             status = Status.PAUSED,
             error = message,
         )
-        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+        showWaiting(context, item.title, message)
         lastBotCheckAtMs = System.currentTimeMillis()
         downloadsSinceBotCheck.set(0)
         delay(waitMs)
