@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# Si se suben varios archivos seguidos, solo termina la ultima compilacion
+concurrency:
+  group: build-taolu
+  cancel-in-progress: true
+
 jobs:
   build-debug:
     runs-on: ubuntu-latest
