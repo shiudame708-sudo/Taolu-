@@ -22,6 +22,8 @@ class SequentialDownloadViewModel : ViewModel() {
         url: String,
         mode: SequentialDownloadEngine.Mode,
         title: String? = null,
+        quality: VideoQuality? = null,
+        maxQuality: Boolean = false,
     ): SequentialDownloadEngine.JobItem =
         SequentialDownloadEngine.enqueue(
             context = context,
@@ -29,6 +31,8 @@ class SequentialDownloadViewModel : ViewModel() {
             mode = mode,
             title = title ?: url,
             serviceClass = DownloadService::class.java,
+            quality = quality,
+            maxQuality = maxQuality,
         )
 
     fun pauseActive(context: Context) {
