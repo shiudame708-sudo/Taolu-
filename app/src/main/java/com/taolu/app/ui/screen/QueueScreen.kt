@@ -151,6 +151,13 @@ private fun JobCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                job.notice?.let { notice ->
+                    Text(
+                        text = notice,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 job.error?.takeIf { it.isNotBlank() }?.let { err ->
                     Text(
                         text = err,
