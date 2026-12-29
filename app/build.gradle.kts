@@ -20,7 +20,8 @@ plugins {
 
 val keystorePropertiesFile: File = rootProject.file("keystore.properties")
 
-val splitApks = !project.hasProperty("noSplits")
+val splitApks = !project.hasProperty("noSplits") &&
+    !gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
 
 val abiFilterList = (properties["ABI_FILTERS"] as String).split(';')
 
