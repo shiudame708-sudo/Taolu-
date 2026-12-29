@@ -29,13 +29,16 @@ enum class ColorPart(@StringRes val labelRes: Int, val default: Color?) {
     WINDOWS(R.string.taolu_part_windows, Color(0xFF1D1B20)),
     APP_NAME(R.string.taolu_part_app_name, NeonRedPrimaryDark),
     TITLES(R.string.taolu_part_titles, null),
+    FILE_NAMES(R.string.taolu_part_file_names, null),
     TAB_ACTIVE(R.string.taolu_part_tab_active, NeonBlueSecondaryDark),
     TAB_PILL(R.string.taolu_part_tab_pill, Color(0xFF4A0A0A)),
     TABS(R.string.taolu_part_tabs, null),
-    BUTTONS(R.string.taolu_part_buttons, NeonRedPrimaryDark),
-    BUTTONS_TEXT(R.string.taolu_part_buttons_text, null),
+    VIDEO_BUTTON(R.string.taolu_part_video_button, null),
+    VIDEO_TEXT(R.string.taolu_part_video_text, null),
     AUDIO_BUTTON(R.string.taolu_part_audio_button, NeonBlueSecondaryDark),
     AUDIO_TEXT(R.string.taolu_part_audio_text, null),
+    BUTTONS(R.string.taolu_part_buttons, NeonRedPrimaryDark),
+    BUTTONS_TEXT(R.string.taolu_part_buttons_text, null),
     ICONS(R.string.taolu_part_icons, NeonBlueSecondaryDark),
     QUEUE_BOX(R.string.taolu_part_queue_box, null),
     QUEUE_ARROWS(R.string.taolu_part_queue_arrows, null),
@@ -103,11 +106,22 @@ object TaoluColors {
 
     fun finishOf(part: ColorPart): Finish = finishes[part] ?: when (part) {
         ColorPart.QUEUE_ARROWS -> finishOf(ColorPart.ICONS)
+        ColorPart.VIDEO_BUTTON -> finishOf(ColorPart.BUTTONS)
+        ColorPart.VIDEO_TEXT -> finishOf(ColorPart.BUTTONS_TEXT)
         else -> Finish.FLAT
     }
 
     fun of(part: ColorPart): Color = custom[part] ?: part.default ?: when (part) {
         ColorPart.TABS -> mutedTextOn(of(ColorPart.BAR))
+        ColorPart.FILE_NAMES -> textOn(of(ColorPart.CARDS))
+        // Mientras no se le elija color, el botón de video va con los demás
+        ColorPart.VIDEO_BUTTON -> of(ColorPart.BUTTONS)
+        ColorPart.VIDEO_TEXT ->
+            if (ColorPart.VIDEO_BUTTON in custom || ColorPart.VIDEO_BUTTON in finishes) {
+                labelFor(ColorPart.VIDEO_BUTTON, factory = Color.White)
+            } else {
+                of(ColorPart.BUTTONS_TEXT)
+            }
         ColorPart.BUTTONS_TEXT -> labelFor(ColorPart.BUTTONS, factory = Color.White)
         ColorPart.AUDIO_TEXT -> labelFor(ColorPart.AUDIO_BUTTON, factory = Color(0xFF001F24))
         ColorPart.QUEUE_BOX -> softAudio()
@@ -129,8 +143,8 @@ object TaoluColors {
         }
 
     /** El color elegido para las letras de un botón, si también se lee en su versión apagada. */
-    private fun chosenLabel(text: ColorPart, soft: Color): Color? =
-        custom[text]?.takeIf { contrast(it, soft) >= 3f }
+    private fun chosenLabel(chosen: Color?, soft: Color): Color? =
+        chosen?.takeIf { contrast(it, soft) >= 3f }
 
     internal fun scheme(): ColorScheme {
         val background = of(ColorPart.BACKGROUND)
@@ -139,21 +153,23 @@ object TaoluColors {
         val buttons = of(ColorPart.BUTTONS)
         val audio = of(ColorPart.AUDIO_BUTTON)
         val delete = of(ColorPart.DELETE)
-        val ownButtons = ColorPart.BUTTONS in custom
+        val ownVideo = ColorPart.VIDEO_BUTTON in custom || ColorPart.BUTTONS in custom
         val ownAudio = ColorPart.AUDIO_BUTTON in custom
         val ownWindows = ColorPart.WINDOWS in custom
-        val buttonsSoft = if (ownButtons) lerp(buttons, background, 0.65f) else Color(0xFF4A0A0A)
+        val videoSoft =
+            if (ownVideo) lerp(of(ColorPart.VIDEO_BUTTON), background, 0.65f) else Color(0xFF4A0A0A)
+        val videoText = custom[ColorPart.VIDEO_TEXT] ?: custom[ColorPart.BUTTONS_TEXT]
         val audioSoft = softAudio()
         val base = darkColorScheme(
             primary = buttons,
             onPrimary = of(ColorPart.BUTTONS_TEXT),
-            primaryContainer = buttonsSoft,
-            onPrimaryContainer = chosenLabel(ColorPart.BUTTONS_TEXT, buttonsSoft)
-                ?: if (ownButtons) textOn(buttonsSoft) else Color(0xFFFFB3B8),
+            primaryContainer = videoSoft,
+            onPrimaryContainer = chosenLabel(videoText, videoSoft)
+                ?: if (ownVideo) textOn(videoSoft) else Color(0xFFFFB3B8),
             secondary = audio,
             onSecondary = of(ColorPart.AUDIO_TEXT),
             secondaryContainer = audioSoft,
-            onSecondaryContainer = chosenLabel(ColorPart.AUDIO_TEXT, audioSoft)
+            onSecondaryContainer = chosenLabel(custom[ColorPart.AUDIO_TEXT], audioSoft)
                 ?: if (ownAudio) textOn(audioSoft) else Color(0xFFB3EFFF),
             tertiary = NeonBlueAccentDark,
             background = background,
@@ -233,3 +249,8 @@ fun WindowTheme(content: @Composable () -> Unit) {
 @Composable
 fun quietIconColor(): Color =
     TaoluColors.custom[ColorPart.ICONS] ?: MaterialTheme.colorScheme.onSurfaceVariant
+
+/** El color elegido para los nombres de videos y canciones, o [default] si no se eligió. */
+@Composable
+fun fileNameColor(default: Color = Color.Unspecified): Color =
+    TaoluColors.custom[ColorPart.FILE_NAMES] ?: default

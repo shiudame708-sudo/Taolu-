@@ -142,8 +142,11 @@
     <string name="taolu_part_tab_active">Pestaña activa</string>
     <string name="taolu_part_tab_pill">Óvalo de la pestaña activa</string>
     <string name="taolu_part_tabs">Las otras pestañas</string>
-    <string name="taolu_part_buttons">Botones</string>
-    <string name="taolu_part_buttons_text">Texto de los botones</string>
+    <string name="taolu_part_buttons">Los demás botones</string>
+    <string name="taolu_part_buttons_text">Texto de los demás botones</string>
+    <string name="taolu_part_video_button">Botón de video</string>
+    <string name="taolu_part_video_text">Texto del botón de video</string>
+    <string name="taolu_part_file_names">Nombres de videos y canciones</string>
     <string name="taolu_part_audio_text">Texto del botón de audio</string>
     <string name="taolu_part_queue_box">Cuadro de la cola de descargas</string>
     <string name="taolu_part_queue_arrows">Flechas de la cola de descargas</string>

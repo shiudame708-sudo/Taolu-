@@ -70,6 +70,7 @@ import com.taolu.app.ui.component.VideoSheet
 import com.taolu.app.ui.component.formatDuration
 import com.taolu.app.ui.theme.ColorPart
 import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.fileNameColor
 import com.taolu.app.ui.theme.metallic
 import com.taolu.app.ui.theme.quietIconColor
 import com.taolu.app.util.SearchHistory
@@ -422,6 +423,8 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
+                    modifier = Modifier.metallic(ColorPart.FILE_NAMES),
+                    color = fileNameColor(),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

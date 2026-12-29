@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">Aba ativa</string>
     <string name="taolu_part_tab_pill">Oval da aba ativa</string>
     <string name="taolu_part_tabs">Outras abas</string>
-    <string name="taolu_part_buttons">Botões</string>
-    <string name="taolu_part_buttons_text">Texto dos botões</string>
+    <string name="taolu_part_buttons">Outros botões</string>
+    <string name="taolu_part_buttons_text">Texto dos outros botões</string>
+    <string name="taolu_part_video_button">Botão de vídeo</string>
+    <string name="taolu_part_video_text">Texto do botão de vídeo</string>
+    <string name="taolu_part_file_names">Nomes de vídeos e músicas</string>
     <string name="taolu_part_audio_text">Texto do botão de áudio</string>
     <string name="taolu_part_queue_box">Quadro da fila de downloads</string>
     <string name="taolu_part_queue_arrows">Setas da fila de downloads</string>

@@ -64,6 +64,7 @@ import com.taolu.app.ui.component.TaoluDialog
 import com.taolu.app.ui.component.TaoluMenu
 import com.taolu.app.ui.theme.ColorPart
 import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.fileNameColor
 import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.RenameUtil
 import com.taolu.app.util.StorageManager
@@ -492,8 +493,9 @@ private fun FileItemRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
+                    modifier = Modifier.metallic(ColorPart.FILE_NAMES),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = fileNameColor(default = MaterialTheme.colorScheme.onSurface),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

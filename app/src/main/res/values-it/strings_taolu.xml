@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">Scheda attiva</string>
     <string name="taolu_part_tab_pill">Ovale della scheda attiva</string>
     <string name="taolu_part_tabs">Altre schede</string>
-    <string name="taolu_part_buttons">Pulsanti</string>
-    <string name="taolu_part_buttons_text">Testo dei pulsanti</string>
+    <string name="taolu_part_buttons">Altri pulsanti</string>
+    <string name="taolu_part_buttons_text">Testo degli altri pulsanti</string>
+    <string name="taolu_part_video_button">Pulsante video</string>
+    <string name="taolu_part_video_text">Testo del pulsante video</string>
+    <string name="taolu_part_file_names">Nomi di video e canzoni</string>
     <string name="taolu_part_audio_text">Testo del pulsante audio</string>
     <string name="taolu_part_queue_box">Riquadro della coda di download</string>
     <string name="taolu_part_queue_arrows">Frecce della coda di download</string>

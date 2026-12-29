@@ -142,8 +142,11 @@
     <string name="taolu_part_tab_active">Active tab</string>
     <string name="taolu_part_tab_pill">Active tab oval</string>
     <string name="taolu_part_tabs">Other tabs</string>
-    <string name="taolu_part_buttons">Buttons</string>
-    <string name="taolu_part_buttons_text">Button text</string>
+    <string name="taolu_part_buttons">Other buttons</string>
+    <string name="taolu_part_buttons_text">Other buttons text</string>
+    <string name="taolu_part_video_button">Video button</string>
+    <string name="taolu_part_video_text">Video button text</string>
+    <string name="taolu_part_file_names">Video and song names</string>
     <string name="taolu_part_audio_text">Audio button text</string>
     <string name="taolu_part_queue_box">Download queue box</string>
     <string name="taolu_part_queue_arrows">Download queue arrows</string>

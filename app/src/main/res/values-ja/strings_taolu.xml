@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">選択中のタブ</string>
     <string name="taolu_part_tab_pill">選択中のタブの楕円</string>
     <string name="taolu_part_tabs">その他のタブ</string>
-    <string name="taolu_part_buttons">ボタン</string>
-    <string name="taolu_part_buttons_text">ボタンの文字</string>
+    <string name="taolu_part_buttons">その他のボタン</string>
+    <string name="taolu_part_buttons_text">その他のボタンの文字</string>
+    <string name="taolu_part_video_button">動画のボタン</string>
+    <string name="taolu_part_video_text">動画のボタンの文字</string>
+    <string name="taolu_part_file_names">動画と曲の名前</string>
     <string name="taolu_part_audio_text">オーディオのボタンの文字</string>
     <string name="taolu_part_queue_box">ダウンロードキューの枠</string>
     <string name="taolu_part_queue_arrows">ダウンロードキューの矢印</string>

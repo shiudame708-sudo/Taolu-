@@ -37,6 +37,9 @@ import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.taolu.app.ui.component.TaoluButton
 import com.taolu.app.ui.component.TaoluCard
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.fileNameColor
+import com.taolu.app.ui.theme.metallic
 import kotlinx.coroutines.delay
 
 @Composable
@@ -123,6 +126,8 @@ private fun JobCard(
         ) {
             Text(
                 text = job.title,
+                modifier = Modifier.metallic(ColorPart.FILE_NAMES),
+                color = fileNameColor(),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

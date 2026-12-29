@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">Aktiver Tab</string>
     <string name="taolu_part_tab_pill">Oval des aktiven Tabs</string>
     <string name="taolu_part_tabs">Andere Tabs</string>
-    <string name="taolu_part_buttons">Schaltflächen</string>
-    <string name="taolu_part_buttons_text">Text der Schaltflächen</string>
+    <string name="taolu_part_buttons">Andere Schaltflächen</string>
+    <string name="taolu_part_buttons_text">Text der anderen Schaltflächen</string>
+    <string name="taolu_part_video_button">Video-Schaltfläche</string>
+    <string name="taolu_part_video_text">Text der Video-Schaltfläche</string>
+    <string name="taolu_part_file_names">Namen von Videos und Songs</string>
     <string name="taolu_part_audio_text">Text der Audio-Schaltfläche</string>
     <string name="taolu_part_queue_box">Feld der Warteschlange</string>
     <string name="taolu_part_queue_arrows">Pfeile der Warteschlange</string>

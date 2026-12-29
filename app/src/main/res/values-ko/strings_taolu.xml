@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">활성 탭</string>
     <string name="taolu_part_tab_pill">활성 탭 배경</string>
     <string name="taolu_part_tabs">다른 탭</string>
-    <string name="taolu_part_buttons">버튼</string>
-    <string name="taolu_part_buttons_text">버튼 글자</string>
+    <string name="taolu_part_buttons">다른 버튼</string>
+    <string name="taolu_part_buttons_text">다른 버튼 글자</string>
+    <string name="taolu_part_video_button">동영상 버튼</string>
+    <string name="taolu_part_video_text">동영상 버튼 글자</string>
+    <string name="taolu_part_file_names">동영상과 노래 이름</string>
     <string name="taolu_part_audio_text">오디오 버튼 글자</string>
     <string name="taolu_part_queue_box">다운로드 대기열 상자</string>
     <string name="taolu_part_queue_arrows">다운로드 대기열 화살표</string>

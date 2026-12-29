@@ -98,6 +98,7 @@ internal fun VideoSheet(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     shape = MaterialTheme.shapes.large,
+                    part = ColorPart.VIDEO_BUTTON,
                 ) {
                     Text(stringResource(R.string.taolu_max_quality))
                 }

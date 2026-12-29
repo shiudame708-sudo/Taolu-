@@ -42,6 +42,7 @@ internal fun TaoluButton(
     val isFlat = TaoluColors.finishOf(part) == Finish.FLAT
     val textPart = when (part) {
         ColorPart.BUTTONS -> ColorPart.BUTTONS_TEXT
+        ColorPart.VIDEO_BUTTON -> ColorPart.VIDEO_TEXT
         ColorPart.AUDIO_BUTTON -> ColorPart.AUDIO_TEXT
         else -> null
     }

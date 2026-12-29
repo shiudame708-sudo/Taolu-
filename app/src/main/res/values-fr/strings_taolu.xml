@@ -148,8 +148,11 @@
     <string name="taolu_part_tab_active">Onglet actif</string>
     <string name="taolu_part_tab_pill">Ovale de l’onglet actif</string>
     <string name="taolu_part_tabs">Autres onglets</string>
-    <string name="taolu_part_buttons">Boutons</string>
-    <string name="taolu_part_buttons_text">Texte des boutons</string>
+    <string name="taolu_part_buttons">Autres boutons</string>
+    <string name="taolu_part_buttons_text">Texte des autres boutons</string>
+    <string name="taolu_part_video_button">Bouton vidéo</string>
+    <string name="taolu_part_video_text">Texte du bouton vidéo</string>
+    <string name="taolu_part_file_names">Noms des vidéos et des chansons</string>
     <string name="taolu_part_audio_text">Texte du bouton audio</string>
     <string name="taolu_part_queue_box">Cadre de la file d’attente</string>
     <string name="taolu_part_queue_arrows">Flèches de la file d’attente</string>

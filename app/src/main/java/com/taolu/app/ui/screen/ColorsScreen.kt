@@ -247,8 +247,9 @@ private fun ColorsPreview() {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.taolu_video),
+                        modifier = Modifier.metallic(ColorPart.FILE_NAMES),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = TaoluColors.of(ColorPart.FILE_NAMES),
                     )
                     Text(
                         text = "03:52",
@@ -268,8 +269,8 @@ private fun ColorsPreview() {
         ) {
             PreviewButton(
                 label = stringResource(R.string.taolu_video),
-                part = ColorPart.BUTTONS,
-                textPart = ColorPart.BUTTONS_TEXT,
+                part = ColorPart.VIDEO_BUTTON,
+                textPart = ColorPart.VIDEO_TEXT,
                 modifier = Modifier.weight(1f),
             )
             PreviewButton(

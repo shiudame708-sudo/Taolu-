@@ -156,6 +156,7 @@ fun SearchScreen(
                 .fillMaxWidth()
                 .height(52.dp),
             shape = MaterialTheme.shapes.large,
+            part = if (isVideo) ColorPart.VIDEO_BUTTON else ColorPart.AUDIO_BUTTON,
         ) {
             Text(
                 text = stringResource(
