@@ -27,6 +27,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 
 class PoTokenWebView private constructor(
     context: Context,
@@ -131,11 +133,12 @@ class PoTokenWebView private constructor(
             "https://www.youtube.com/api/jnn/v1/GenerateIT",
             "[ \"$REQUEST_KEY\", \"$botguardResponse\" ]"
         ) { responseBody ->
-            val (integrityToken, expirationTimeInSeconds) = parseIntegrityTokenData(responseBody)
+            val (integrityTokenLiteral, expirationTimeInSeconds) =
+                parseIntegrityTokenData(responseBody)
             expirationInstant = Instant.now().plusSeconds(expirationTimeInSeconds - 600)
 
             webView.evaluateJavascript(
-                "this.integrityToken = $integrityToken"
+                "this.integrityToken = $integrityTokenLiteral"
             ) {
                 generatorEmitter.onSuccess(this)
             }
@@ -238,20 +241,67 @@ class PoTokenWebView private constructor(
         )
     }
 
+    /**
+     * La respuesta de /api/jnn/v1/Create es un array JSON serializado entre comillas,
+     * con el challenge como primer elemento (string JSON). Se parsea con JSONArray y
+     * se devuelve el literal JS listo para inyectar.
+     */
     private fun parseChallengeData(responseBody: String): String {
-        val regex = Regex("\"(\\{.*\\})\"")
-        val match = regex.find(responseBody)
-            ?: throw PoTokenException("Could not parse challenge data")
-        return match.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\")
+        val root = JSONArray(responseBody)
+        if (root.length() == 0) throw PoTokenException("Empty challenge response")
+
+        val first = root.opt(0)
+        val challengeJson = when (first) {
+            is JSONObject -> first
+            is JSONArray -> first
+            is String -> {
+                val trimmed = first.trim()
+                when {
+                    trimmed.startsWith("{") -> JSONObject(trimmed)
+                    trimmed.startsWith("[") -> JSONArray(trimmed)
+                    else -> throw PoTokenException(
+                        "Unexpected challenge element: ${trimmed.take(80)}"
+                    )
+                }
+            }
+            else -> throw PoTokenException("Unexpected challenge element type")
+        }
+        return challengeJson.toString()
     }
 
+    /**
+     * La respuesta de /api/jnn/v1/GenerateIT es un array JSON:
+     * [ "<token>" , <expirationSeconds> ] (o con más elementos).
+     * Se devuelve el token como literal JS y la expiración en segundos.
+     */
     private fun parseIntegrityTokenData(responseBody: String): Pair<String, Long> {
-        val regex = Regex("\"(\\{.*\\})\",\\s*(\\d+)")
-        val match = regex.find(responseBody)
-            ?: throw PoTokenException("Could not parse integrity token data")
-        val tokenJson = match.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\")
-        val expiration = match.groupValues[2].toLongOrNull() ?: 3600L
-        return Pair(tokenJson, expiration)
+        val root = JSONArray(responseBody)
+        if (root.length() == 0) throw PoTokenException("Empty integrity token response")
+
+        val first = root.opt(0)
+        val tokenLiteral: String = when (first) {
+            is JSONObject, is JSONArray -> first.toString()
+            is String -> {
+                val trimmed = first.trim()
+                if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                    trimmed
+                } else {
+                    JSONObject.quote(trimmed)
+                }
+            }
+            is Number -> first.toString()
+            else -> throw PoTokenException("Unexpected integrity token element type")
+        }
+
+        var expiration: Long? = null
+        for (i in 0 until root.length()) {
+            val v = root.opt(i)
+            if (v is Number) {
+                expiration = v.toLong()
+                break
+            }
+        }
+        return Pair(tokenLiteral, expiration ?: 3600L)
     }
 
     private fun stringToU8(s: String): String {
