@@ -182,10 +182,13 @@ object NotificationUtil {
     fun makeServiceNotification(intent: PendingIntent, text: String? = null): Notification {
         serviceNotification =
             NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_taolu)
                 .setContentTitle(context.getString(R.string.service_title))
                 .setContentText(text)
                 .setOngoing(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setColorized(false)
                 .setContentIntent(intent)
                 .setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
@@ -317,7 +320,7 @@ object NotificationUtil {
 
         val notification =
             NotificationCompat.Builder(context, SILENT_PROGRESS_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_taolu)
                 .setContentTitle(title)
                 .setContentText(statusText)
                 .setContentIntent(createMainActivityPendingIntent(context))
@@ -340,7 +343,7 @@ object NotificationUtil {
 
         val notification =
             NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_taolu)
                 .setContentTitle("Descarga completada")
                 .setContentText(title)
                 .setContentIntent(createMainActivityPendingIntent(context))
@@ -369,7 +372,7 @@ object NotificationUtil {
         val cleanReason = reason.trim().take(160).ifEmpty { "Error desconocido" }
         val notification =
             NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_taolu)
                 .setContentTitle("Error al descargar")
                 .setContentText("$title — $cleanReason")
                 .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$cleanReason"))
