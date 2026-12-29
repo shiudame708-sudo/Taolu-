@@ -7,19 +7,46 @@ import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.NotificationUtil.SERVICE_NOTIFICATION_ID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private const val TAG = "DownloadService"
+private const val WAKE_LOCK_TIMEOUT_MS = 6 * 60 * 60 * 1000L
 
 class DownloadService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // Con la pantalla apagada y sin cargador, Android duerme el procesador y la cola se
+    // detiene hasta que se prende la pantalla. Esto lo mantiene despierto mientras descarga.
+    private val wakeLock: PowerManager.WakeLock by lazy {
+        (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Taolu:descargas")
+            .apply { setReferenceCounted(false) }
+    }
 
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationUtil.createNotificationChannel()
+        }
+        scope.launch {
+            // En pausa se suelta, para no gastar batería
+            SequentialDownloadEngine.activeJob
+                .map { it?.status == SequentialDownloadEngine.Status.PAUSED }
+                .distinctUntilChanged()
+                .collect { paused -> if (paused) releaseWakeLock() else acquireWakeLock() }
         }
     }
 
@@ -41,8 +68,18 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
+        releaseWakeLock()
         stopForegroundCompat()
         super.onDestroy()
+    }
+
+    private fun acquireWakeLock() {
+        wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
+    }
+
+    private fun releaseWakeLock() {
+        if (wakeLock.isHeld) wakeLock.release()
     }
 
     private fun startForegroundCompat() {
