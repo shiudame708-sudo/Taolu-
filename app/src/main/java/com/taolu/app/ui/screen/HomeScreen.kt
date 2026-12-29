@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -80,10 +81,13 @@ import kotlinx.coroutines.launch
 
 private const val SUGGESTION_DELAY_MS = 250L
 private const val MAX_HISTORY_WHILE_TYPING = 3
+// Pide más videos cuando faltan estos para llegar al final
+private const val LOAD_MORE_BEFORE_END = 5
 private const val SEARCH_CACHE_TTL_MS = 20 * 60 * 1000L // 20 minutos
 
 private data class SearchCacheEntry(
     val results: ArrayList<YoutubeResult>,
+    val nextPage: String?,
     val timestampMs: Long,
 )
 
@@ -103,11 +107,14 @@ fun HomeScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var results by rememberSaveable { mutableStateOf<ArrayList<YoutubeResult>?>(null) }
+    var nextPage by rememberSaveable { mutableStateOf<String?>(null) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    var moreJob by remember { mutableStateOf<Job?>(null) }
+    var moreFailed by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<YoutubeResult?>(null) }
-    var lastQuery by remember { mutableStateOf("") }
+    var lastQuery by rememberSaveable { mutableStateOf("") }
     var history by remember { mutableStateOf(SearchHistory.load(context)) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var isTyping by remember { mutableStateOf(false) }
@@ -131,12 +138,16 @@ fun HomeScreen(
         focusManager.clearFocus()
         history = SearchHistory.add(context, text)
         searchJob?.cancel()
+        moreJob?.cancel()
+        moreFailed = false
         errorMessage = null
 
         val cached = searchCache[text.lowercase()]
         val now = System.currentTimeMillis()
         if (cached != null && (now - cached.timestampMs) < SEARCH_CACHE_TTL_MS) {
+            listState.requestScrollToItem(0)
             results = cached.results
+            nextPage = cached.nextPage
             lastQuery = text
             return
         }
@@ -146,9 +157,11 @@ fun HomeScreen(
             try {
                 val found = YoutubeSearch.search(text)
                 listState.requestScrollToItem(0)
-                results = found
+                results = found.results
+                nextPage = found.nextPage
                 lastQuery = text
-                searchCache[text.lowercase()] = SearchCacheEntry(found, System.currentTimeMillis())
+                searchCache[text.lowercase()] =
+                    SearchCacheEntry(found.results, found.nextPage, System.currentTimeMillis())
                 isLoading = false
             } catch (e: CancellationException) {
                 throw e
@@ -160,6 +173,28 @@ fun HomeScreen(
                     e.toUserMessage()
                 }
                 isLoading = false
+            }
+        }
+    }
+
+    fun loadMore() {
+        val page = nextPage ?: return
+        if (moreJob?.isActive == true) return
+        moreFailed = false
+        moreJob = scope.launch {
+            val current = results.orEmpty()
+            val more = YoutubeSearch.more(page)
+            if (more == null) {
+                moreFailed = true
+                return@launch
+            }
+            // YouTube a veces repite videos entre una tanda y otra
+            val all = ArrayList((current + more.results).distinctBy { it.id })
+            results = all
+            // Si no trajo nada nuevo se da por terminado, para no pedir sin fin
+            nextPage = more.nextPage.takeIf { all.size > current.size }
+            searchCache.computeIfPresent(lastQuery.lowercase()) { _, entry ->
+                entry.copy(results = all, nextPage = nextPage)
             }
         }
     }
@@ -250,8 +285,16 @@ fun HomeScreen(
                     contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items = currentResults, key = { it.id }) { item ->
+                    itemsIndexed(items = currentResults, key = { _, item -> item.id }) { index, item ->
+                        if (index >= currentResults.size - LOAD_MORE_BEFORE_END) {
+                            LaunchedEffect(nextPage) { if (!moreFailed) loadMore() }
+                        }
                         ResultRow(item = item, onClick = { selected = item })
+                    }
+                    if (nextPage != null) {
+                        item(key = "cargar_mas") {
+                            LoadMoreRow(failed = moreFailed, onRetry = { loadMore() })
+                        }
                     }
                 }
         }
@@ -445,6 +488,17 @@ private fun DownloadOptions(
                 ),
         ) {
             Text("Descargar audio (Opus)")
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreRow(failed: Boolean, onRetry: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+        if (failed) {
+            TextButton(onClick = onRetry) { Text("No cargaron más videos. Reintentar") }
+        } else {
+            CircularProgressIndicator()
         }
     }
 }
