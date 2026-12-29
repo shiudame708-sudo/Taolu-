@@ -28,14 +28,19 @@ data class YoutubeResult(
     val durationSeconds: Long?,
 ) : Serializable {
     val url: String
-        get() = "https://www.youtube.com/watch?v=$id"
+        get() = YoutubeSearch.watchUrl(id)
 }
 
 /** Una tanda de resultados. [nextPage] es la clave para pedir la siguiente, o null si no hay más. */
 class YoutubePage(val results: ArrayList<YoutubeResult>, val nextPage: String?)
 
-/** Lo que no viene en la búsqueda, tal como lo escribe YouTube: "28 nov 2014". */
-class VideoDetails(val date: String?, val views: String?)
+/** Datos de un video, tal como los escribe YouTube: "28 nov 2014". */
+class VideoDetails(
+    val title: String?,
+    val uploader: String?,
+    val date: String?,
+    val views: String?,
+)
 
 /**
  * Busca videos preguntándole directo a YouTube, sin arrancar yt-dlp. Es la misma consulta que
@@ -55,6 +60,18 @@ object YoutubeSearch {
         OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build()
     }
 
+    private val videoIdRegex =
+        Regex("""(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})""")
+    private val youtubeRegex = Regex("""^https?://(?:[\w-]+\.)*(?:youtube\.com|youtu\.be)/""")
+
+    fun watchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
+
+    fun isYoutube(url: String): Boolean = youtubeRegex.containsMatchIn(url.lowercase())
+
+    /** El video de un enlace de YouTube, o null si es de otra página o no es de un video. */
+    fun videoId(url: String): String? =
+        if (isYoutube(url)) videoIdRegex.find(url)?.groupValues?.get(1) else null
+
     suspend fun search(query: String): YoutubePage {
         val direct = runInterruptible(Dispatchers.IO) {
             // Como yt-dlp, en inglés: en otro idioma YouTube puede traducir los títulos
@@ -70,7 +87,7 @@ object YoutubeSearch {
         ask("search", "en", JSONObject().put("continuation", nextPage), ::parsePage)
     }
 
-    /** Fecha y vistas en el idioma del celular, o null si no se pudieron traer. */
+    /** Nombre, canal, fecha y vistas en el idioma del celular, o null si no se pudieron traer. */
     suspend fun details(videoId: String): VideoDetails? = runInterruptible(Dispatchers.IO) {
         val language = Locale.getDefault().language.let { if (it == "es") "es-419" else it }
         ask("next", language, JSONObject().put("videoId", videoId), ::parseDetails)
@@ -130,15 +147,20 @@ object YoutubeSearch {
     }
 
     internal fun parseDetails(json: String): VideoDetails? {
-        val info = JSONObject(json)
+        val sections = JSONObject(json)
             .optJSONObject("contents")
             ?.optJSONObject("twoColumnWatchNextResults")
             ?.optJSONObject("results")
             ?.optJSONObject("results")
             ?.optJSONArray("contents").objects()
-            .firstNotNullOfOrNull { it.optJSONObject("videoPrimaryInfoRenderer") }
+        val info = sections.firstNotNullOfOrNull { it.optJSONObject("videoPrimaryInfoRenderer") }
             ?: return null
+        val owner = sections.firstNotNullOfOrNull { it.optJSONObject("videoSecondaryInfoRenderer") }
+            ?.optJSONObject("owner")
+            ?.optJSONObject("videoOwnerRenderer")
         return VideoDetails(
+            title = info.optJSONObject("title").label(),
+            uploader = owner?.optJSONObject("title").label(),
             date = info.optJSONObject("dateText").label(),
             views = info.optJSONObject("viewCount")
                 ?.optJSONObject("videoViewCountRenderer")
