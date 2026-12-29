@@ -46,6 +46,10 @@ object SequentialDownloadEngine {
     // Volver a true solo cuando PoTokenWebView lea bien las respuestas de YouTube.
     private const val PO_TOKEN_ENABLED = false
 
+    // Cliente de YouTube que no exige resolver un reto de JavaScript. Ese reto tarda más
+    // de 10 s en cada video. Si no trae la calidad pedida, se repite con los normales.
+    private const val FAST_CLIENT = "youtube:player_client=visionos"
+
     // Una sola notificación: el progreso ocupa la del servicio en primer plano
     private const val PROGRESS_NOTIFICATION_ID = NotificationUtil.SERVICE_NOTIFICATION_ID
     private const val NOTIFICATION_INTERVAL_MS = 500L
@@ -419,6 +423,8 @@ object SequentialDownloadEngine {
         var networkAttempt = 0
         var forbiddenAttempt = 0
         var lastForbiddenProgress = 0f
+        // Con cookies no: ese cliente no las admite
+        var fastMode = !CookieManager.hasCookies(context)
         var lastNotificationAtMs = 0L
         DownloadProgressTracker.resetStats()
         while (true) {
@@ -432,7 +438,7 @@ object SequentialDownloadEngine {
             val sidecar = File(outDir, sidecarName(item)).apply { writeText(item.url) }
 
             // Conserva el progreso ya logrado: al reanudar no vuelve a 0 %
-            val prep = PrepTimer()
+            val prep = PrepTimer(fastMode)
             val current = latest(item).copy(
                 status = Status.RUNNING,
                 error = null,
@@ -468,18 +474,28 @@ object SequentialDownloadEngine {
                         "--extractor-args",
                         "youtube:player_client=web;po_token=web.gvs+${poTokenResult.streamingPot},web.player+${poTokenResult.playerPot};visitor_data=${poTokenResult.visitorData}",
                     )
+                } else if (fastMode) {
+                    addOption("--extractor-args", FAST_CLIENT)
                 }
                 when (item.mode) {
                     Mode.VIDEO -> {
                         addOption(
                             "-f",
-                            "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best"
+                            // En modo rápido, sin alternativas: mejor repetir que bajar en mala calidad
+                            if (fastMode) {
+                                "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]"
+                            } else {
+                                "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best"
+                            },
                         )
                         addOption("--merge-output-format", "mp4")
                     }
 
                     Mode.AUDIO_OPUS -> {
-                        addOption("-f", "bestaudio[acodec=opus]/bestaudio")
+                        addOption(
+                            "-f",
+                            if (fastMode) "bestaudio[acodec=opus]" else "bestaudio[acodec=opus]/bestaudio",
+                        )
                         addOption("--remux-video", "opus")
                     }
                 }
@@ -565,6 +581,13 @@ object SequentialDownloadEngine {
                 return false
             }
 
+            val usedFastMode = fastMode
+            if (!isNetworkError(failure)) fastMode = false
+            val blockedByYouTube =
+                isBotCheck(failure) || isRateLimited(failure) || isForbidden(failure)
+            // El modo rápido no sirvió para este video: se repite enseguida con el normal
+            if (usedFastMode && !fastMode && !blockedByYouTube) continue
+
             // Si YouTube bloquea, la cola se detiene (true); si no, sigue con la próxima
             val stopQueue: Boolean
             val finalError: String
@@ -638,7 +661,9 @@ object SequentialDownloadEngine {
     }
 
     /** Mide cuánto tarda cada paso desde que arranca yt-dlp hasta que bajan los primeros MB. */
-    private class PrepTimer {
+    private class PrepTimer(fastMode: Boolean) {
+        private val queryStep =
+            if (fastMode) "Consulta rápida a YouTube" else "Consultando YouTube"
         var step: String? = "Arrancando yt-dlp"
             private set
         var sinceMs: Long = System.currentTimeMillis()
@@ -654,14 +679,14 @@ object SequentialDownloadEngine {
             val next = when {
                 downloading -> null
                 line.contains("as required by the site") -> "Esperando a YouTube"
-                line.startsWith("[youtube") -> "Consultando YouTube"
+                line.startsWith("[youtube") -> queryStep
                 line.startsWith("[info]") || line.startsWith("[download]") -> "Abriendo la descarga"
                 else -> step
             }
             if (line.startsWith("[youtube") && line.contains("Downloading")) requests++
             if (next == step) return false
             val now = System.currentTimeMillis()
-            val extra = if (step == "Consultando YouTube") " ($requests consultas)" else ""
+            val extra = if (step == queryStep) " ($requests consultas)" else ""
             done += "$step ${(now - sinceMs) / 1000} s$extra"
             step = next
             sinceMs = now
