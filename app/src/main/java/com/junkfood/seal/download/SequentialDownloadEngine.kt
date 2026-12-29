@@ -10,6 +10,7 @@ import android.media.MediaScannerConnection
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.util.DownloadProgressTracker
 import com.junkfood.seal.util.NotificationUtil
+import com.taolu.app.cookies.CookieManager
 import com.taolu.app.potoken.PoTokenProviderImpl
 import com.taolu.app.util.StorageManager
 import com.yausername.youtubedl_android.YoutubeDL
@@ -17,6 +18,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +69,8 @@ object SequentialDownloadEngine {
         val progress: Float = 0f,
         val error: String? = null,
     )
+
+    private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
 
     fun enqueue(
         context: Context,
@@ -174,8 +178,17 @@ object SequentialDownloadEngine {
                     while (true) {
                         val next = queue.poll() ?: break
                         syncQueue()
-                        runItem(context, next)
-                        delay(200L)
+                        val rateLimited = runItem(context, next)
+                        if (rateLimited) {
+                            // La cola se queda pausada: lo que había en queue se conserva,
+                            // pero no seguimos hasta que el usuario reintente o se reanude.
+                            break
+                        }
+                        // Pausa aleatoria entre descargas (solo si hay otra en cola)
+                        if (queue.isNotEmpty()) {
+                            val sleepMs = Random.nextLong(5_000L, 10_000L)
+                            delay(sleepMs)
+                        }
                     }
                 }
             } finally {
@@ -194,100 +207,169 @@ object SequentialDownloadEngine {
         return regex.find(url)?.groupValues?.get(1)
     }
 
-    private suspend fun runItem(context: Context, item: JobItem) {
-        val notifId = item.id.hashCode()
-        val outDir = File(item.outputDirPath).apply { mkdirs() }
-        val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
+    /**
+     * Ejecuta un item. Devuelve true si la descarga quedó "rate-limited" (429) y la cola debe
+     * detenerse (ya se reintentó 3 veces con backoff y sigue bloqueada).
+     * Lanza excepción si el rate-limit es transitorio (se reintenta dentro del backoff y
+     * no se debe continuar con la siguiente hasta que pase).
+     */
+    private suspend fun runItem(context: Context, item: JobItem): Boolean {
+        var attempt = 0
+        while (true) {
+            val notifId = item.id.hashCode()
+            val outDir = File(item.outputDirPath).apply { mkdirs() }
+            val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
 
-        val current = item.copy(status = Status.RUNNING, error = null)
-        _activeJob.value = current
+            val current = item.copy(status = Status.RUNNING, error = null)
+            _activeJob.value = current
 
-        NotificationUtil.updateProgress(
-            context,
-            notifId,
-            item.title,
-            0,
-            indeterminate = true,
-            paused = false,
-        )
+            NotificationUtil.updateProgress(
+                context,
+                notifId,
+                item.title,
+                0,
+                indeterminate = true,
+                paused = false,
+            )
 
-        val videoId = extractYouTubeVideoId(item.url)
-        val poTokenResult = if (videoId != null) {
-            runCatching { PoTokenProviderImpl.getWebClientPoToken(videoId, context) }.getOrNull()
-        } else {
-            null
-        }
-
-        val request = YoutubeDLRequest(item.url).apply {
-            addOption("-P", outDir.absolutePath)
-            addOption("-o", "%(title).180B [%(id)s].%(ext)s")
-            addOption("--continue")
-            addOption("--part")
-            addOption("--no-mtime")
-            addOption("--newline")
-            addOption("--no-check-certificate")
-            if (poTokenResult != null) {
-                addOption(
-                    "--extractor-args",
-                    "youtube:player_client=web;po_token=web.gvs+${poTokenResult.streamingPot},web.player+${poTokenResult.playerPot};visitor_data=${poTokenResult.visitorData}",
-                )
+            val videoId = extractYouTubeVideoId(item.url)
+            val poTokenResult = if (videoId != null) {
+                runCatching { PoTokenProviderImpl.getWebClientPoToken(videoId, context) }.getOrNull()
+            } else {
+                null
             }
-            when (item.mode) {
-                Mode.VIDEO -> {
+
+            val request = YoutubeDLRequest(item.url).apply {
+                addOption("-P", outDir.absolutePath)
+                addOption("-o", "%(title).180B [%(id)s].%(ext)s")
+                addOption("--continue")
+                addOption("--part")
+                addOption("--no-mtime")
+                addOption("--newline")
+                addOption("--sleep-requests", "1")
+                if (poTokenResult != null) {
                     addOption(
-                        "-f",
-                        "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best"
+                        "--extractor-args",
+                        "youtube:player_client=web;po_token=web.gvs+${poTokenResult.streamingPot},web.player+${poTokenResult.playerPot};visitor_data=${poTokenResult.visitorData}",
                     )
-                    addOption("--merge-output-format", "mp4")
                 }
+                when (item.mode) {
+                    Mode.VIDEO -> {
+                        addOption(
+                            "-f",
+                            "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best"
+                        )
+                        addOption("--merge-output-format", "mp4")
+                    }
 
-                Mode.AUDIO_OPUS -> {
-                    addOption("-f", "bestaudio[acodec=opus]/bestaudio")
-                    addOption("--remux-video", "opus")
+                    Mode.AUDIO_OPUS -> {
+                        addOption("-f", "bestaudio[acodec=opus]/bestaudio")
+                        addOption("--remux-video", "opus")
+                    }
+                }
+                if (CookieManager.hasCookies(context)) {
+                    addOption("--cookies", CookieManager.getCookiesFile(context).absolutePath)
                 }
             }
-        }
 
-        val filesBefore = outDir.listFiles { f ->
-            f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
-        }?.map { it.absolutePath }?.toSet() ?: emptySet()
+            val filesBefore = outDir.listFiles { f ->
+                f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
+            }?.map { it.absolutePath }?.toSet() ?: emptySet()
 
-        try {
-            val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
-                val pct = progress.coerceIn(0f, 100f)
-                _activeJob.value =
-                    _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
-                NotificationUtil.updateProgress(
-                    context,
-                    notifId,
-                    item.title,
-                    pct.toInt(),
-                    pct <= 0f,
-                    paused = false,
-                )
-                if (!line.isNullOrBlank()) DownloadProgressTracker.onProgressLine(line)
-            }
-            if (res.exitCode == 0) {
-                if (sidecar.exists()) sidecar.delete()
-                scanNewFiles(context, outDir, filesBefore)
-                NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
-                _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
-            } else {
-                val msg = res.out ?: "Exit code ${res.exitCode}"
-                NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
-                _activeJob.value = current.copy(status = Status.FAILED, error = msg)
-            }
-        } catch (t: Throwable) {
-            if (_activeJob.value?.status == Status.PAUSED) {
-                queue.add(current.copy(status = Status.QUEUED))
-                syncQueue()
-            } else {
+            try {
+                val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
+                    val pct = progress.coerceIn(0f, 100f)
+                    _activeJob.value =
+                        _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
+                    NotificationUtil.updateProgress(
+                        context,
+                        notifId,
+                        item.title,
+                        pct.toInt(),
+                        pct <= 0f,
+                        paused = false,
+                    )
+                    if (!line.isNullOrBlank()) DownloadProgressTracker.onProgressLine(line)
+                }
+                if (res.exitCode == 0) {
+                    if (sidecar.exists()) sidecar.delete()
+                    scanNewFiles(context, outDir, filesBefore)
+                    NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
+                    _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
+                    return false
+                } else {
+                    val msg = res.out ?: "Exit code ${res.exitCode}"
+                    if (isRateLimited(msg)) {
+                        // 429 detectado en la salida (menos común que en excepción, pero por si acaso)
+                        val handled = handleRateLimit(context, item, notifId, attempt)
+                        if (handled == RateLimitAction.RETRY) {
+                            attempt++
+                            continue
+                        }
+                        _activeJob.value = current.copy(status = Status.FAILED, error = rateLimitErrorMessage(attempt))
+                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                        return true
+                    }
+                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
+                    _activeJob.value = current.copy(status = Status.FAILED, error = msg)
+                    return false
+                }
+            } catch (t: Throwable) {
                 val msg = t.message ?: t::class.java.simpleName
+                if (_activeJob.value?.status == Status.PAUSED) {
+                    queue.add(current.copy(status = Status.QUEUED))
+                    syncQueue()
+                    return false
+                }
+                if (isRateLimited(msg)) {
+                    val handled = handleRateLimit(context, item, notifId, attempt)
+                    if (handled == RateLimitAction.RETRY) {
+                        attempt++
+                        continue
+                    }
+                    _activeJob.value = current.copy(status = Status.FAILED, error = rateLimitErrorMessage(attempt))
+                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
+                    return true
+                }
                 NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
                 _activeJob.value = current.copy(status = Status.FAILED, error = msg)
+                return false
             }
         }
     }
+
+    private enum class RateLimitAction { RETRY, FAIL }
+
+    private fun isRateLimited(message: String): Boolean {
+        val lower = message.lowercase()
+        return lower.contains("http error 429") ||
+            lower.contains("429: too many requests") ||
+            lower.contains("rate-limited") ||
+            lower.contains("rate limited")
+    }
+
+    private suspend fun handleRateLimit(
+        context: Context,
+        item: JobItem,
+        notifId: Int,
+        attempt: Int,
+    ): RateLimitAction {
+        if (attempt >= RATE_LIMIT_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
+
+        val waitMs = RATE_LIMIT_RETRY_DELAYS_MS[attempt]
+        val waitMinutes = waitMs / 60_000L
+        val message = "YouTube bloqueó temporalmente (429). Reintentando en $waitMinutes min."
+        _activeJob.value = _activeJob.value?.copy(
+            status = Status.PAUSED,
+            error = message,
+        )
+        NotificationUtil.notifyFailedSilently(context, notifId, item.title, message)
+        delay(waitMs)
+        return RateLimitAction.RETRY
+    }
+
+    private fun rateLimitErrorMessage(attempt: Int): String =
+        "YouTube bloqueó temporalmente (429). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
 
     private fun scanNewFiles(context: Context, dir: File, before: Set<String>) {
         val files = dir.listFiles { f ->
