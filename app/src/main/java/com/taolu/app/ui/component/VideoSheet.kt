@@ -10,14 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.VideoQuality
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.VideoDetails
 import com.taolu.app.util.YoutubeSearch
 import java.util.Locale
@@ -46,7 +45,6 @@ internal data class SheetVideo(
 )
 
 /** Ficha de un video: vista previa, datos y botones de descarga. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VideoSheet(
     video: SheetVideo,
@@ -57,16 +55,13 @@ internal fun VideoSheet(
     var choosingQuality by remember(video.url) { mutableStateOf(false) }
     var isLoading by remember(video.id) { mutableStateOf(video.id != null) }
     val details by produceState<VideoDetails?>(initialValue = null, video.id) {
-        value = video.id?.let { YoutubeSearch.details(it) }
+        value = video.id?.let { YoutubeSearch.details(it, withTitle = video.title == null) }
         isLoading = false
     }
     val title = video.title ?: details?.title
     val shownTitle = title ?: if (isLoading) stringResource(R.string.taolu_loading) else video.url
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    TaoluSheet(onDismiss = onDismiss) {
         if (video.id != null) {
             VideoPreview(
                 videoId = video.id,
@@ -98,7 +93,7 @@ internal fun VideoSheet(
                         details?.views,
                     ),
                 )
-                Button(
+                TaoluButton(
                     onClick = { onDownload(SequentialDownloadEngine.Mode.VIDEO, null, title) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
@@ -114,16 +109,12 @@ internal fun VideoSheet(
                 ) {
                     Text(stringResource(R.string.taolu_see_qualities))
                 }
-                Button(
+                TaoluButton(
                     onClick = { onDownload(SequentialDownloadEngine.Mode.AUDIO_OPUS, null, title) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     shape = MaterialTheme.shapes.large,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
-                        ),
+                    part = ColorPart.AUDIO_BUTTON,
                 ) {
                     Text(stringResource(R.string.taolu_download_audio))
                 }
@@ -146,7 +137,8 @@ private fun VideoInfo(title: String, uploader: String?, facts: List<String>) {
             Text(
                 text = uploader,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.metallic(ColorPart.DETAILS),
+                color = TaoluColors.of(ColorPart.DETAILS),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

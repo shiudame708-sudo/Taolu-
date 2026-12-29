@@ -13,19 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,9 +35,14 @@ import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.QualityOptions
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.component.TaoluCard
+import com.taolu.app.ui.component.TaoluSheet
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.text
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     viewModel: SequentialDownloadViewModel,
@@ -93,7 +92,8 @@ fun SearchScreen(
         Text(
             text = stringResource(R.string.nav_search),
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.metallic(ColorPart.TITLES),
+            color = TaoluColors.of(ColorPart.TITLES),
         )
 
         OutlinedTextField(
@@ -150,16 +150,12 @@ fun SearchScreen(
             )
         }
 
-        Button(
+        TaoluButton(
             onClick = { ifValidUrl { download(trimmedUrl) } },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = MaterialTheme.shapes.large,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
         ) {
             Text(
                 text = stringResource(
@@ -186,11 +182,7 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
+        TaoluCard {
             val statusText = activeJob?.let { job ->
                 val pct = (job.progress * 100).toInt().coerceIn(0, 100)
                 val status = stringResource(job.status.labelRes)
@@ -206,7 +198,7 @@ fun SearchScreen(
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (activeJob != null) {
-                    MaterialTheme.colorScheme.secondary
+                    TaoluColors.of(ColorPart.DETAILS)
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -215,10 +207,7 @@ fun SearchScreen(
     }
 
     qualityUrl?.let { link ->
-        ModalBottomSheet(
-            onDismissRequest = { qualityUrl = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
+        TaoluSheet(onDismiss = { qualityUrl = null }) {
             QualityOptions(
                 title = stringResource(R.string.taolu_choose_quality),
                 url = link,

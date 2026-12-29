@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,8 +65,13 @@ import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.SheetVideo
+import com.taolu.app.ui.component.TaoluCard
 import com.taolu.app.ui.component.VideoSheet
 import com.taolu.app.ui.component.formatDuration
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
+import com.taolu.app.ui.theme.quietIconColor
 import com.taolu.app.util.SearchHistory
 import com.taolu.app.util.SearchSuggestions
 import com.taolu.app.util.YoutubeResult
@@ -226,7 +230,12 @@ fun HomeScreen(
                 Row {
                     if (isTyping && query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.taolu_clear_text))
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.taolu_clear_text),
+                                modifier = Modifier.metallic(ColorPart.ICONS),
+                                tint = quietIconColor(),
+                            )
                         }
                     }
                     IconButton(onClick = { search() }, enabled = query.isNotBlank() && !isLoading) {
@@ -366,7 +375,12 @@ private fun SuggestionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.metallic(ColorPart.ICONS),
+            tint = quietIconColor(),
+        )
         Text(
             text = text,
             modifier = Modifier.weight(1f),
@@ -379,7 +393,8 @@ private fun SuggestionRow(
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.taolu_remove_from_history),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.metallic(ColorPart.ICONS),
+                    tint = quietIconColor(),
                 )
             }
         }
@@ -388,11 +403,7 @@ private fun SuggestionRow(
 
 @Composable
 private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
+    TaoluCard(shape = MaterialTheme.shapes.medium) {
         Row(
             modifier = Modifier.clickable(onClick = onClick).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -427,7 +438,8 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
                     Text(
                         text = formatDuration(item.durationSeconds),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.metallic(ColorPart.DETAILS),
+                        color = TaoluColors.of(ColorPart.DETAILS),
                     )
                 }
             }

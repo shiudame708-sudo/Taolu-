@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.junkfood.seal.R
+import com.taolu.app.ui.component.TaoluButton
 import com.taolu.app.util.StorageManager
 
 @Composable
@@ -80,10 +79,7 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
 
     if (!hasStorage || !hasNotifications) {
         Dialog(onDismissRequest = {}) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
+            TaoluCard(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -100,7 +96,7 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
                     Spacer(modifier = Modifier.height(4.dp))
 
                     if (!hasStorage) {
-                        Button(
+                        TaoluButton(
                             onClick = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                     val intent =
@@ -126,7 +122,7 @@ fun PermissionGate(onPermissionsReady: () -> Unit) {
                     }
 
                     if (!hasNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Button(
+                        TaoluButton(
                             onClick = {
                                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             },

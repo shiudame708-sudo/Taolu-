@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">हटाने से पहले पूछें</string>
     <string name="taolu_ask_before_delete_hint">हर फ़ाइल के कूड़ेदान आइकन के लिए। कई फ़ाइलें हटाने पर हमेशा पूछा जाता है।</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">रंग</string>
+    <string name="taolu_themes">थीम</string>
+    <string name="taolu_theme_custom">अपनी पसंद का</string>
+    <string name="taolu_each_part">हर हिस्सा</string>
+    <string name="taolu_brightness">चमक</string>
+    <string name="taolu_done">हो गया</string>
+    <string name="taolu_back">वापस</string>
+    <string name="taolu_theme_red">लाल</string>
+    <string name="taolu_theme_blue">नीला</string>
+    <string name="taolu_theme_green">हरा</string>
+    <string name="taolu_theme_purple">बैंगनी</string>
+    <string name="taolu_theme_black">काला</string>
+    <string name="taolu_theme_gold">सुनहरा</string>
+    <string name="taolu_theme_rainbow">इंद्रधनुष</string>
+    <string name="taolu_family_normal">सामान्य</string>
+    <string name="taolu_family_neon">नियॉन</string>
+    <string name="taolu_family_pastel">पेस्टल</string>
+    <string name="taolu_family_metallic">मेटैलिक</string>
+    <string name="taolu_family_dark">गहरे</string>
+    <string name="taolu_family_earth">मिट्टी जैसे</string>
+    <string name="taolu_part_background">बैकग्राउंड</string>
+    <string name="taolu_part_cards">कार्ड</string>
+    <string name="taolu_part_bar">नीचे की पट्टी</string>
+    <string name="taolu_part_windows">वीडियो की जानकारी और विंडो</string>
+    <string name="taolu_part_app_name">ऐप का नाम</string>
+    <string name="taolu_part_titles">शीर्षक</string>
+    <string name="taolu_part_tab_active">चालू टैब</string>
+    <string name="taolu_part_tab_pill">चालू टैब का घेरा</string>
+    <string name="taolu_part_tabs">बाकी टैब</string>
+    <string name="taolu_part_buttons">बटन</string>
+    <string name="taolu_part_audio_button">ऑडियो बटन</string>
+    <string name="taolu_part_icons">आइकन</string>
+    <string name="taolu_part_edit">पेंसिल</string>
+    <string name="taolu_part_delete">कूड़ेदान</string>
+    <string name="taolu_part_details">चैनल और अवधि</string>
+    <string name="taolu_finish">फ़िनिश</string>
+    <string name="taolu_finish_flat">सादा</string>
+    <string name="taolu_finish_satin">साटन</string>
+    <string name="taolu_finish_chrome">क्रोम</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">अनुमतियाँ चाहिए</string>
     <string name="taolu_permissions_text">Taolu (套路) को डाउनलोड सेव करने के लिए फ़ाइलों की और प्रगति दिखाने के लिए सूचनाओं की अनुमति चाहिए।</string>

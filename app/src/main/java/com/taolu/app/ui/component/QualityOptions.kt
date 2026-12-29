@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +37,7 @@ import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.VideoQuality
 import com.junkfood.seal.download.VideoQualityFetcher
 import com.junkfood.seal.util.DownloadProgressTracker
+import com.taolu.app.ui.component.TaoluButton
 import com.taolu.app.util.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -107,7 +106,7 @@ internal fun QualityOptions(
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                 )
-                Button(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) {
+                TaoluButton(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.taolu_retry))
                 }
                 TextButton(onClick = onMax) { Text(stringResource(R.string.taolu_add_max)) }
@@ -127,12 +126,7 @@ internal fun QualityOptions(
 
 @Composable
 private fun QualityRow(quality: VideoQuality, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
+    TaoluCard(shape = MaterialTheme.shapes.medium, onClick = onClick) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

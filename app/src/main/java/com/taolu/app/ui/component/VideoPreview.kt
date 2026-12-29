@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +51,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import com.junkfood.seal.R
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.Finish
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.labelOnMetal
+import com.taolu.app.ui.theme.paintedBackground
 
 /** Miniatura con ▶. El reproductor de YouTube solo se carga al tocarla. */
 @Composable
@@ -76,18 +80,22 @@ internal fun VideoPreview(videoId: String, thumbnail: String, modifier: Modifier
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clickable { isPlaying = true },
             )
-            Surface(
-                onClick = { isPlaying = true },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(R.string.taolu_play_video),
-                    modifier = Modifier.padding(8.dp).size(36.dp),
-                )
-            }
+            val isFlat = TaoluColors.finishOf(ColorPart.BUTTONS) == Finish.FLAT
+            Icon(
+                Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(R.string.taolu_play_video),
+                modifier =
+                    Modifier.paintedBackground(ColorPart.BUTTONS, CircleShape)
+                        .clickable { isPlaying = true }
+                        .padding(8.dp)
+                        .size(36.dp),
+                tint =
+                    if (isFlat) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        labelOnMetal(ColorPart.BUTTONS)
+                    },
+            )
         }
     }
 }

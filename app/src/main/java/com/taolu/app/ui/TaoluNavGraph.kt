@@ -4,6 +4,7 @@
  */
 package com.taolu.app.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,11 @@ import com.taolu.app.ui.screen.LibraryScreen
 import com.taolu.app.ui.screen.QueueScreen
 import com.taolu.app.ui.screen.SearchScreen
 import com.taolu.app.ui.screen.SettingsScreen
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.Finish
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
+import com.taolu.app.ui.theme.metallicPill
 
 sealed class TaoluRoute(
     val route: String,
@@ -81,7 +88,8 @@ fun TaoluNavGraph() {
                             if (isQueueScreen) R.string.action_queue else R.string.app_name,
                         ),
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.metallic(ColorPart.APP_NAME),
+                        color = TaoluColors.of(ColorPart.APP_NAME),
                     )
                 },
                 actions = {
@@ -98,7 +106,8 @@ fun TaoluNavGraph() {
                         Icon(
                             imageVector = Icons.Rounded.SwapVert,
                             contentDescription = stringResource(R.string.action_queue),
-                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.metallic(ColorPart.ICONS),
+                            tint = TaoluColors.of(ColorPart.ICONS),
                         )
                     }
                 },
@@ -117,6 +126,7 @@ fun TaoluNavGraph() {
                 ) {
                     bottomNavItems.forEach { item ->
                         val selected = currentRoute == item.route
+                        val tabPart = if (selected) ColorPart.TAB_ACTIVE else ColorPart.TABS
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -129,20 +139,32 @@ fun TaoluNavGraph() {
                                 }
                             },
                             icon = {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = stringResource(item.labelRes),
-                                )
+                                Box(
+                                    modifier = if (selected) Modifier.metallicPill() else Modifier,
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = stringResource(item.labelRes),
+                                        modifier = Modifier.metallic(tabPart),
+                                    )
+                                }
                             },
                             label = {
-                                Text(text = stringResource(item.labelRes))
+                                Text(
+                                    text = stringResource(item.labelRes),
+                                    modifier = Modifier.metallic(tabPart),
+                                )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.secondary,
-                                selectedTextColor = MaterialTheme.colorScheme.secondary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedIconColor = TaoluColors.of(ColorPart.TAB_ACTIVE),
+                                selectedTextColor = TaoluColors.of(ColorPart.TAB_ACTIVE),
+                                indicatorColor = if (TaoluColors.finishOf(ColorPart.TAB_PILL) == Finish.FLAT) {
+                                    TaoluColors.of(ColorPart.TAB_PILL)
+                                } else {
+                                    Color.Transparent
+                                },
+                                unselectedIconColor = TaoluColors.of(ColorPart.TABS),
+                                unselectedTextColor = TaoluColors.of(ColorPart.TABS),
                             ),
                         )
                     }

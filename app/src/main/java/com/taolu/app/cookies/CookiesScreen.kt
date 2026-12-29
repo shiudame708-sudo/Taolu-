@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +37,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.junkfood.seal.R
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.text
 
 private const val LOGIN_URL = "https://accounts.google.com/ServiceLogin?service=youtube"
@@ -73,7 +75,8 @@ fun CookiesScreen(
                     Text(
                         text = stringResource(R.string.taolu_cookies_title),
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.metallic(ColorPart.APP_NAME),
+                        color = TaoluColors.of(ColorPart.APP_NAME),
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -83,7 +86,7 @@ fun CookiesScreen(
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
                 tonalElevation = 2.dp,
             ) {
                 Row(
@@ -102,7 +105,7 @@ fun CookiesScreen(
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                    Button(
+                    TaoluButton(
                         onClick = {
                             val saved = CookieManager.saveCookies(context)
                             val message = if (saved) {
@@ -115,10 +118,6 @@ fun CookiesScreen(
                         },
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
                     ) {
                         Text(
                             text = stringResource(R.string.taolu_cookies_save),

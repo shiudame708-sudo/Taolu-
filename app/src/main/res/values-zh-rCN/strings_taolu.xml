@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">删除前询问</string>
     <string name="taolu_ask_before_delete_hint">适用于每个文件的垃圾桶图标。删除多个文件时始终询问。</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">颜色</string>
+    <string name="taolu_themes">主题</string>
+    <string name="taolu_theme_custom">自定义</string>
+    <string name="taolu_each_part">各个部分</string>
+    <string name="taolu_brightness">亮度</string>
+    <string name="taolu_done">完成</string>
+    <string name="taolu_back">返回</string>
+    <string name="taolu_theme_red">红色</string>
+    <string name="taolu_theme_blue">蓝色</string>
+    <string name="taolu_theme_green">绿色</string>
+    <string name="taolu_theme_purple">紫色</string>
+    <string name="taolu_theme_black">黑色</string>
+    <string name="taolu_theme_gold">金色</string>
+    <string name="taolu_theme_rainbow">彩虹</string>
+    <string name="taolu_family_normal">普通</string>
+    <string name="taolu_family_neon">霓虹</string>
+    <string name="taolu_family_pastel">粉彩</string>
+    <string name="taolu_family_metallic">金属</string>
+    <string name="taolu_family_dark">深色</string>
+    <string name="taolu_family_earth">大地</string>
+    <string name="taolu_part_background">背景</string>
+    <string name="taolu_part_cards">卡片</string>
+    <string name="taolu_part_bar">底部栏</string>
+    <string name="taolu_part_windows">视频详情和弹窗</string>
+    <string name="taolu_part_app_name">应用名称</string>
+    <string name="taolu_part_titles">标题</string>
+    <string name="taolu_part_tab_active">当前标签</string>
+    <string name="taolu_part_tab_pill">当前标签的底色</string>
+    <string name="taolu_part_tabs">其他标签</string>
+    <string name="taolu_part_buttons">按钮</string>
+    <string name="taolu_part_audio_button">音频按钮</string>
+    <string name="taolu_part_icons">图标</string>
+    <string name="taolu_part_edit">铅笔</string>
+    <string name="taolu_part_delete">垃圾桶</string>
+    <string name="taolu_part_details">频道和时长</string>
+    <string name="taolu_finish">质感</string>
+    <string name="taolu_finish_flat">纯色</string>
+    <string name="taolu_finish_satin">缎面</string>
+    <string name="taolu_finish_chrome">镀铬</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">需要权限</string>
     <string name="taolu_permissions_text">Taolu (套路) 需要文件访问权限来保存下载内容，需要通知权限来显示进度。</string>

@@ -18,16 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +41,13 @@ import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
 import com.taolu.app.cookies.CookieManager
 import com.taolu.app.cookies.CookiesScreen
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.component.TaoluCard
+import com.taolu.app.ui.component.TaoluDialog
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.ColorThemes
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.AppLanguages
 import com.taolu.app.util.StorageManager
 import com.taolu.app.util.text
@@ -57,6 +61,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    var showColors by rememberSaveable { mutableStateOf(false) }
     var showCookies by remember { mutableStateOf(false) }
     var cookiesTick by remember { mutableStateOf(0) }
     var dirTick by remember { mutableStateOf(0) }
@@ -108,6 +113,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         return
     }
 
+    if (showColors) {
+        ColorsScreen(onDone = { showColors = false }, modifier = modifier)
+        return
+    }
+
     if (choosingLanguage) LanguageDialog(onDismiss = { choosingLanguage = false })
 
     val hasCookies = remember(cookiesTick) { CookieManager.hasCookies(context) }
@@ -129,15 +139,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(R.string.nav_settings),
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.metallic(ColorPart.TITLES),
+                color = TaoluColors.of(ColorPart.TITLES),
             )
 
             // Idioma
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            TaoluCard {
                 Row(
                     modifier = Modifier.padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -156,7 +163,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             text = AppLanguages.chosen()?.let { AppLanguages.nameOf(it) }
                                 ?: stringResource(R.string.taolu_language_system),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.metallic(ColorPart.DETAILS),
+                            color = TaoluColors.of(ColorPart.DETAILS),
                         )
                     }
                     OutlinedButton(
@@ -171,12 +179,46 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             }
 
+            // Colores
+            TaoluCard {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_colors),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(
+                                ColorThemes.find { TaoluColors.isUsing(it) }?.labelRes
+                                    ?: R.string.taolu_theme_custom,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.metallic(ColorPart.DETAILS),
+                            color = TaoluColors.of(ColorPart.DETAILS),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showColors = true },
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_change),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+
             // Cookies
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            TaoluCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -191,21 +233,17 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             if (hasCookies) R.string.taolu_cookies_saved else R.string.taolu_cookies_none,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasCookies) MaterialTheme.colorScheme.secondary
+                        color = if (hasCookies) TaoluColors.of(ColorPart.DETAILS)
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Button(
+                        TaoluButton(
                             onClick = { showCookies = true },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
                         ) {
                             Text(stringResource(R.string.taolu_cookies_setup), style = MaterialTheme.typography.labelLarge)
                         }
@@ -225,11 +263,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
 
             // Carpeta de Audio
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            TaoluCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -253,14 +287,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Button(
+                        TaoluButton(
                             onClick = { audioPicker.launch(null) },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
                         ) {
                             Text(stringResource(R.string.taolu_folder_choose), style = MaterialTheme.typography.labelLarge)
                         }
@@ -280,11 +310,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
 
             // Carpeta de Video
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            TaoluCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -308,14 +334,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Button(
+                        TaoluButton(
                             onClick = { videoPicker.launch(null) },
                             modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
                         ) {
                             Text(stringResource(R.string.taolu_folder_choose), style = MaterialTheme.typography.labelLarge)
                         }
@@ -335,11 +357,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
 
             // Biblioteca
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            TaoluCard {
                 Row(
                     modifier = Modifier.padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -382,7 +400,7 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
         AppLanguages.choose(locale)
     }
 
-    AlertDialog(
+    TaoluDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.taolu_language)) },
         text = {

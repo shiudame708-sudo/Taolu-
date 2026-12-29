@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">削除する前に確認</string>
     <string name="taolu_ask_before_delete_hint">各ファイルのゴミ箱アイコンに適用されます。複数を削除するときは常に確認します。</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">色</string>
+    <string name="taolu_themes">テーマ</string>
+    <string name="taolu_theme_custom">カスタム</string>
+    <string name="taolu_each_part">パーツごと</string>
+    <string name="taolu_brightness">明るさ</string>
+    <string name="taolu_done">完了</string>
+    <string name="taolu_back">戻る</string>
+    <string name="taolu_theme_red">赤</string>
+    <string name="taolu_theme_blue">青</string>
+    <string name="taolu_theme_green">緑</string>
+    <string name="taolu_theme_purple">紫</string>
+    <string name="taolu_theme_black">黒</string>
+    <string name="taolu_theme_gold">ゴールド</string>
+    <string name="taolu_theme_rainbow">虹</string>
+    <string name="taolu_family_normal">標準</string>
+    <string name="taolu_family_neon">ネオン</string>
+    <string name="taolu_family_pastel">パステル</string>
+    <string name="taolu_family_metallic">メタリック</string>
+    <string name="taolu_family_dark">ダーク</string>
+    <string name="taolu_family_earth">アース</string>
+    <string name="taolu_part_background">背景</string>
+    <string name="taolu_part_cards">カード</string>
+    <string name="taolu_part_bar">下のバー</string>
+    <string name="taolu_part_windows">動画の詳細とウィンドウ</string>
+    <string name="taolu_part_app_name">アプリ名</string>
+    <string name="taolu_part_titles">タイトル</string>
+    <string name="taolu_part_tab_active">選択中のタブ</string>
+    <string name="taolu_part_tab_pill">選択中のタブの楕円</string>
+    <string name="taolu_part_tabs">その他のタブ</string>
+    <string name="taolu_part_buttons">ボタン</string>
+    <string name="taolu_part_audio_button">オーディオのボタン</string>
+    <string name="taolu_part_icons">アイコン</string>
+    <string name="taolu_part_edit">鉛筆</string>
+    <string name="taolu_part_delete">ゴミ箱</string>
+    <string name="taolu_part_details">チャンネルと長さ</string>
+    <string name="taolu_finish">仕上げ</string>
+    <string name="taolu_finish_flat">フラット</string>
+    <string name="taolu_finish_satin">サテン</string>
+    <string name="taolu_finish_chrome">クローム</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">権限が必要です</string>
     <string name="taolu_permissions_text">Taolu (套路) では、ダウンロードの保存にファイルへのアクセス、進行状況の表示に通知の許可が必要です。</string>

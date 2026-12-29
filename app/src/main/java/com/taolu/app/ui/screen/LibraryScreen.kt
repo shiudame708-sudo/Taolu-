@@ -32,11 +32,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -45,7 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.junkfood.seal.R
 import com.junkfood.seal.util.DownloadProgressTracker
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.component.TaoluCard
+import com.taolu.app.ui.component.TaoluDialog
+import com.taolu.app.ui.component.TaoluMenu
+import com.taolu.app.ui.theme.ColorPart
+import com.taolu.app.ui.theme.TaoluColors
+import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.RenameUtil
 import com.taolu.app.util.StorageManager
 import com.taolu.app.util.countText
@@ -208,7 +210,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.nav_library),
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.metallic(ColorPart.TITLES),
+            color = TaoluColors.of(ColorPart.TITLES),
         )
 
         Row(
@@ -266,7 +269,8 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = stringResource(R.string.nav_search),
-                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.metallic(ColorPart.ICONS),
+                        tint = TaoluColors.of(ColorPart.ICONS),
                     )
                 },
             )
@@ -275,10 +279,11 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Rounded.Sort,
                         contentDescription = stringResource(R.string.taolu_sort),
-                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.metallic(ColorPart.ICONS),
+                        tint = TaoluColors.of(ColorPart.ICONS),
                     )
                 }
-                DropdownMenu(
+                TaoluMenu(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
                 ) {
@@ -316,11 +321,7 @@ fun LibraryScreen(modifier: Modifier = Modifier) {
                 // Cargando
             }
             files.isEmpty() -> {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
+                TaoluCard {
                     Text(
                         text = if (searchQuery.isBlank()) {
                             stringResource(
@@ -423,14 +424,16 @@ private fun SummaryRow(
                 Icon(
                     imageVector = Icons.Rounded.SelectAll,
                     contentDescription = stringResource(R.string.taolu_mark_all),
-                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.metallic(ColorPart.ICONS),
+                    tint = TaoluColors.of(ColorPart.ICONS),
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Rounded.Delete,
                     contentDescription = stringResource(R.string.taolu_delete_marked),
-                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.metallic(ColorPart.DELETE),
+                    tint = TaoluColors.of(ColorPart.DELETE),
                 )
             }
             IconButton(onClick = onClose) {
@@ -467,13 +470,11 @@ private fun FileItemRow(
         value = if (showQuality) withContext(Dispatchers.IO) { videoQuality(item) } else ""
     }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onLongClick = onToggleMark,
-                onClick = if (selecting) onToggleMark else onOpen,
-            ),
+    TaoluCard(
+        modifier = Modifier.combinedClickable(
+            onLongClick = onToggleMark,
+            onClick = if (selecting) onToggleMark else onOpen,
+        ),
         shape = MaterialTheme.shapes.medium,
         color = if (marked) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -511,7 +512,8 @@ private fun FileItemRow(
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = stringResource(R.string.taolu_rename),
-                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.metallic(ColorPart.EDIT),
+                        tint = TaoluColors.of(ColorPart.EDIT),
                     )
                 }
                 Box {
@@ -523,10 +525,11 @@ private fun FileItemRow(
                         Icon(
                             imageVector = Icons.Rounded.Share,
                             contentDescription = stringResource(R.string.taolu_share),
-                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.metallic(ColorPart.ICONS),
+                            tint = TaoluColors.of(ColorPart.ICONS),
                         )
                     }
-                    DropdownMenu(
+                    TaoluMenu(
                         expanded = shareMenuExpanded,
                         onDismissRequest = { shareMenuExpanded = false },
                     ) {
@@ -550,7 +553,8 @@ private fun FileItemRow(
                     Icon(
                         imageVector = Icons.Rounded.Delete,
                         contentDescription = stringResource(R.string.taolu_delete),
-                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.metallic(ColorPart.DELETE),
+                        tint = TaoluColors.of(ColorPart.DELETE),
                     )
                 }
             }
@@ -597,7 +601,7 @@ private fun DeleteDialog(
     var stopAsking by remember { mutableStateOf(false) }
     val single = files.singleOrNull()
 
-    AlertDialog(
+    TaoluDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -637,13 +641,10 @@ private fun DeleteDialog(
             }
         },
         confirmButton = {
-            Button(
+            TaoluButton(
                 onClick = { onConfirm(stopAsking) },
                 shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
+                part = ColorPart.DELETE,
             ) {
                 Text(stringResource(R.string.taolu_delete))
             }
@@ -668,7 +669,7 @@ private fun RenameDialog(
     val baseName = file.nameWithoutExtension
     var text by remember { mutableStateOf(baseName) }
 
-    AlertDialog(
+    TaoluDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.taolu_rename)) },
         text = {
@@ -681,13 +682,9 @@ private fun RenameDialog(
             )
         },
         confirmButton = {
-            Button(
+            TaoluButton(
                 onClick = { onConfirm(text) },
                 shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
             ) {
                 Text(stringResource(R.string.taolu_save))
             }

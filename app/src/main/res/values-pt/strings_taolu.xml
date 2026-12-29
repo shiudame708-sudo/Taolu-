@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">Perguntar antes de excluir</string>
     <string name="taolu_ask_before_delete_hint">Para a lixeira de cada arquivo. Ao excluir vários, sempre pergunta.</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">Cores</string>
+    <string name="taolu_themes">Temas</string>
+    <string name="taolu_theme_custom">Personalizado</string>
+    <string name="taolu_each_part">Cada parte</string>
+    <string name="taolu_brightness">Brilho</string>
+    <string name="taolu_done">Pronto</string>
+    <string name="taolu_back">Voltar</string>
+    <string name="taolu_theme_red">Vermelho</string>
+    <string name="taolu_theme_blue">Azul</string>
+    <string name="taolu_theme_green">Verde</string>
+    <string name="taolu_theme_purple">Roxo</string>
+    <string name="taolu_theme_black">Preto</string>
+    <string name="taolu_theme_gold">Ouro</string>
+    <string name="taolu_theme_rainbow">Arco-íris</string>
+    <string name="taolu_family_normal">Normais</string>
+    <string name="taolu_family_neon">Neon</string>
+    <string name="taolu_family_pastel">Pastel</string>
+    <string name="taolu_family_metallic">Metálicos</string>
+    <string name="taolu_family_dark">Escuros</string>
+    <string name="taolu_family_earth">Terrosos</string>
+    <string name="taolu_part_background">Fundo</string>
+    <string name="taolu_part_cards">Cartões</string>
+    <string name="taolu_part_bar">Barra inferior</string>
+    <string name="taolu_part_windows">Ficha do vídeo e janelas</string>
+    <string name="taolu_part_app_name">Nome do app</string>
+    <string name="taolu_part_titles">Títulos</string>
+    <string name="taolu_part_tab_active">Aba ativa</string>
+    <string name="taolu_part_tab_pill">Oval da aba ativa</string>
+    <string name="taolu_part_tabs">Outras abas</string>
+    <string name="taolu_part_buttons">Botões</string>
+    <string name="taolu_part_audio_button">Botão de áudio</string>
+    <string name="taolu_part_icons">Ícones</string>
+    <string name="taolu_part_edit">Lápis</string>
+    <string name="taolu_part_delete">Lixeira</string>
+    <string name="taolu_part_details">Canal e duração</string>
+    <string name="taolu_finish">Acabamento</string>
+    <string name="taolu_finish_flat">Liso</string>
+    <string name="taolu_finish_satin">Acetinado</string>
+    <string name="taolu_finish_chrome">Cromado</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">Permissões necessárias</string>
     <string name="taolu_permissions_text">O Taolu (套路) precisa de acesso aos arquivos para salvar seus downloads e às notificações para mostrar o progresso.</string>

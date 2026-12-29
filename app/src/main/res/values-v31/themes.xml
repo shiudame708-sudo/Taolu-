@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Igual que en values, mas el fondo de la pantalla de inicio que trae Android 12 -->
+    <style name="Theme.Seal" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/taolu_launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/taolu_launch_background</item>
+    </style>
+
+</resources>

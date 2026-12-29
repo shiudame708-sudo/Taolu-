@@ -112,6 +112,47 @@
     <string name="taolu_ask_before_delete">Ask before deleting</string>
     <string name="taolu_ask_before_delete_hint">For the trash icon on each file. Deleting several always asks.</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">Colors</string>
+    <string name="taolu_themes">Themes</string>
+    <string name="taolu_theme_custom">Custom</string>
+    <string name="taolu_each_part">Each part</string>
+    <string name="taolu_brightness">Brightness</string>
+    <string name="taolu_done">Done</string>
+    <string name="taolu_back">Back</string>
+    <string name="taolu_theme_red">Red</string>
+    <string name="taolu_theme_blue">Blue</string>
+    <string name="taolu_theme_green">Green</string>
+    <string name="taolu_theme_purple">Purple</string>
+    <string name="taolu_theme_black">Black</string>
+    <string name="taolu_theme_gold">Gold</string>
+    <string name="taolu_theme_rainbow">Rainbow</string>
+    <string name="taolu_family_normal">Normal</string>
+    <string name="taolu_family_neon">Neon</string>
+    <string name="taolu_family_pastel">Pastel</string>
+    <string name="taolu_family_metallic">Metallic</string>
+    <string name="taolu_family_dark">Dark</string>
+    <string name="taolu_family_earth">Earth</string>
+    <string name="taolu_part_background">Background</string>
+    <string name="taolu_part_cards">Cards</string>
+    <string name="taolu_part_bar">Bottom bar</string>
+    <string name="taolu_part_windows">Video sheet and windows</string>
+    <string name="taolu_part_app_name">App name</string>
+    <string name="taolu_part_titles">Titles</string>
+    <string name="taolu_part_tab_active">Active tab</string>
+    <string name="taolu_part_tab_pill">Active tab oval</string>
+    <string name="taolu_part_tabs">Other tabs</string>
+    <string name="taolu_part_buttons">Buttons</string>
+    <string name="taolu_part_audio_button">Audio button</string>
+    <string name="taolu_part_icons">Icons</string>
+    <string name="taolu_part_edit">Pencil</string>
+    <string name="taolu_part_delete">Trash can</string>
+    <string name="taolu_part_details">Channel and duration</string>
+    <string name="taolu_finish">Finish</string>
+    <string name="taolu_finish_flat">Flat</string>
+    <string name="taolu_finish_satin">Satin</string>
+    <string name="taolu_finish_chrome">Chrome</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">Permissions needed</string>
     <string name="taolu_permissions_text">Taolu (套路) needs access to files to save your downloads, and to notifications to show their progress.</string>

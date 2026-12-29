@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">삭제하기 전에 확인</string>
     <string name="taolu_ask_before_delete_hint">각 파일의 휴지통 아이콘에 적용됩니다. 여러 개를 삭제할 때는 항상 확인합니다.</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">색상</string>
+    <string name="taolu_themes">테마</string>
+    <string name="taolu_theme_custom">사용자 지정</string>
+    <string name="taolu_each_part">부분별 색상</string>
+    <string name="taolu_brightness">밝기</string>
+    <string name="taolu_done">완료</string>
+    <string name="taolu_back">뒤로</string>
+    <string name="taolu_theme_red">빨강</string>
+    <string name="taolu_theme_blue">파랑</string>
+    <string name="taolu_theme_green">초록</string>
+    <string name="taolu_theme_purple">보라</string>
+    <string name="taolu_theme_black">검정</string>
+    <string name="taolu_theme_gold">골드</string>
+    <string name="taolu_theme_rainbow">무지개</string>
+    <string name="taolu_family_normal">기본</string>
+    <string name="taolu_family_neon">네온</string>
+    <string name="taolu_family_pastel">파스텔</string>
+    <string name="taolu_family_metallic">메탈릭</string>
+    <string name="taolu_family_dark">어두운색</string>
+    <string name="taolu_family_earth">흙색</string>
+    <string name="taolu_part_background">배경</string>
+    <string name="taolu_part_cards">카드</string>
+    <string name="taolu_part_bar">하단 바</string>
+    <string name="taolu_part_windows">동영상 정보와 창</string>
+    <string name="taolu_part_app_name">앱 이름</string>
+    <string name="taolu_part_titles">제목</string>
+    <string name="taolu_part_tab_active">활성 탭</string>
+    <string name="taolu_part_tab_pill">활성 탭 배경</string>
+    <string name="taolu_part_tabs">다른 탭</string>
+    <string name="taolu_part_buttons">버튼</string>
+    <string name="taolu_part_audio_button">오디오 버튼</string>
+    <string name="taolu_part_icons">아이콘</string>
+    <string name="taolu_part_edit">연필</string>
+    <string name="taolu_part_delete">휴지통</string>
+    <string name="taolu_part_details">채널과 길이</string>
+    <string name="taolu_finish">마감</string>
+    <string name="taolu_finish_flat">단색</string>
+    <string name="taolu_finish_satin">새틴</string>
+    <string name="taolu_finish_chrome">크롬</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">권한이 필요합니다</string>
     <string name="taolu_permissions_text">Taolu (套路)가 다운로드를 저장하려면 파일 접근 권한이, 진행 상황을 표시하려면 알림 권한이 필요합니다.</string>

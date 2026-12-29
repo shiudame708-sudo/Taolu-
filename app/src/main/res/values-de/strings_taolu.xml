@@ -118,6 +118,47 @@
     <string name="taolu_ask_before_delete">Vor dem Löschen fragen</string>
     <string name="taolu_ask_before_delete_hint">Für den Papierkorb bei jeder Datei. Bei mehreren wird immer gefragt.</string>
 
+    <!-- Colores -->
+    <string name="taolu_colors">Farben</string>
+    <string name="taolu_themes">Designs</string>
+    <string name="taolu_theme_custom">Eigenes</string>
+    <string name="taolu_each_part">Jedes Element</string>
+    <string name="taolu_brightness">Helligkeit</string>
+    <string name="taolu_done">Fertig</string>
+    <string name="taolu_back">Zurück</string>
+    <string name="taolu_theme_red">Rot</string>
+    <string name="taolu_theme_blue">Blau</string>
+    <string name="taolu_theme_green">Grün</string>
+    <string name="taolu_theme_purple">Lila</string>
+    <string name="taolu_theme_black">Schwarz</string>
+    <string name="taolu_theme_gold">Gold</string>
+    <string name="taolu_theme_rainbow">Regenbogen</string>
+    <string name="taolu_family_normal">Normal</string>
+    <string name="taolu_family_neon">Neon</string>
+    <string name="taolu_family_pastel">Pastell</string>
+    <string name="taolu_family_metallic">Metallisch</string>
+    <string name="taolu_family_dark">Dunkel</string>
+    <string name="taolu_family_earth">Erdtöne</string>
+    <string name="taolu_part_background">Hintergrund</string>
+    <string name="taolu_part_cards">Karten</string>
+    <string name="taolu_part_bar">Untere Leiste</string>
+    <string name="taolu_part_windows">Videoansicht und Fenster</string>
+    <string name="taolu_part_app_name">App-Name</string>
+    <string name="taolu_part_titles">Titel</string>
+    <string name="taolu_part_tab_active">Aktiver Tab</string>
+    <string name="taolu_part_tab_pill">Oval des aktiven Tabs</string>
+    <string name="taolu_part_tabs">Andere Tabs</string>
+    <string name="taolu_part_buttons">Schaltflächen</string>
+    <string name="taolu_part_audio_button">Audio-Schaltfläche</string>
+    <string name="taolu_part_icons">Symbole</string>
+    <string name="taolu_part_edit">Stift</string>
+    <string name="taolu_part_delete">Papierkorb</string>
+    <string name="taolu_part_details">Kanal und Dauer</string>
+    <string name="taolu_finish">Finish</string>
+    <string name="taolu_finish_flat">Matt</string>
+    <string name="taolu_finish_satin">Satiniert</string>
+    <string name="taolu_finish_chrome">Chrom</string>
+
     <!-- Permisos -->
     <string name="taolu_permissions_title">Berechtigungen erforderlich</string>
     <string name="taolu_permissions_text">Taolu (套路) braucht Zugriff auf Dateien, um deine Downloads zu speichern, und auf Benachrichtigungen, um den Fortschritt anzuzeigen.</string>

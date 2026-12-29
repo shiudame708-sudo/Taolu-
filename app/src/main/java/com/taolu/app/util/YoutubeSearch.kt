@@ -10,8 +10,11 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.IOException
 import java.io.Serializable
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -88,8 +91,29 @@ object YoutubeSearch {
         ask("search", "en", JSONObject().put("continuation", nextPage), ::parsePage)
     }
 
-    /** Nombre, canal, fecha y vistas en el idioma de la app, o null si no se pudieron traer. */
-    suspend fun details(videoId: String): VideoDetails? = runInterruptible(Dispatchers.IO) {
+    /**
+     * Canal, fecha y vistas en el idioma de la app, o null si no se pudieron traer. Con
+     * [withTitle], también el nombre original: en los demás datos YouTube puede traducirlo.
+     */
+    suspend fun details(videoId: String, withTitle: Boolean): VideoDetails? = coroutineScope {
+        val original = if (withTitle) async { originalTitle(videoId) } else null
+        val details = translatedDetails(videoId)
+        val title = original?.await() ?: details?.title
+        if (details == null && title == null) {
+            null
+        } else {
+            VideoDetails(title, details?.uploader, details?.date, details?.views)
+        }
+    }
+
+    private suspend fun originalTitle(videoId: String): String? = runInterruptible(Dispatchers.IO) {
+        val url = "https://www.youtube.com/oembed?format=json&url=" +
+            URLEncoder.encode(watchUrl(videoId), "UTF-8")
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        send(request) { JSONObject(it).text("title") }
+    }
+
+    private suspend fun translatedDetails(videoId: String): VideoDetails? = runInterruptible(Dispatchers.IO) {
         val phoneLanguage = context.inAppLanguage().resources.configuration.locales[0]
         val language = when (phoneLanguage.language) {
             "es" -> "es-419"
@@ -113,7 +137,11 @@ object YoutubeSearch {
             .header("X-YouTube-Client-Version", CLIENT_VERSION)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        return try {
+        return send(request, parse)
+    }
+
+    private fun <T> send(request: Request, parse: (String) -> T): T? =
+        try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) parse(response.body.string()) else null
             }
@@ -122,7 +150,6 @@ object YoutubeSearch {
         } catch (e: JSONException) {
             null
         }
-    }
 
     internal fun parsePage(json: String): YoutubePage {
         val root = JSONObject(json)
