@@ -140,8 +140,14 @@ object PoTokenProviderImpl {
             throw PoTokenException("visitor_id failed: HTTP ${response.code}")
         }
         val json = JSONObject(responseBody)
-        return json.optString("visitorData").ifEmpty {
-            throw PoTokenException("visitorData missing in response")
+        val fromContext = json
+            .optJSONObject("responseContext")
+            ?.optString("visitorData")
+            .orEmpty()
+        val fromRoot = json.optString("visitorData")
+        return fromContext.ifEmpty { fromRoot }.ifEmpty {
+            val snippet = responseBody.take(200).replace("\n", " ")
+            throw PoTokenException("visitorData missing in response: $snippet")
         }
     }
 }
