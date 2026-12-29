@@ -18,6 +18,9 @@ import com.taolu.app.util.StorageManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -97,10 +100,15 @@ object SequentialDownloadEngine {
         val downloadedBytes: Long? = null,
         val speedBytesPerSec: Long? = null,
         val etaSeconds: Long? = null,
+        // Paso actual de la preparación, desde cuándo, y cuánto tardaron los anteriores
+        val step: String? = null,
+        val stepSinceMs: Long = 0L,
+        val prepLog: String? = null,
     )
 
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
     private val BOT_CHECK_RETRY_DELAYS_MS = longArrayOf(180_000L, 600_000L, 1_800_000L)
+    private val FORBIDDEN_RETRY_DELAYS_MS = longArrayOf(30_000L, 120_000L, 300_000L)
     private val NETWORK_RETRY_DELAYS_MS = longArrayOf(5_000L, 15_000L, 30_000L)
 
     private val downloadsSinceBotCheck = AtomicInteger(0)
@@ -142,6 +150,7 @@ object SequentialDownloadEngine {
         pauseRequested = true
         _activeJob.value = current.copy(
             status = Status.PAUSED,
+            error = null,
             speedBytesPerSec = null,
             etaSeconds = null,
         )
@@ -284,6 +293,13 @@ object SequentialDownloadEngine {
 
     private fun sidecarName(item: JobItem): String = ".taolu_${item.id.hashCode()}.url"
 
+    /** Solo hay una descarga a la vez: cualquier .url anterior quedó suelto. */
+    private fun deleteOldSidecars(dir: File) {
+        dir.listFiles { f ->
+            f.isFile && f.name.startsWith(".taolu_") && f.name.endsWith(".url")
+        }?.forEach { it.delete() }
+    }
+
     private fun showWaiting(context: Context, title: String, message: String) {
         NotificationUtil.updateProgress(
             context,
@@ -345,7 +361,14 @@ object SequentialDownloadEngine {
         synchronized(stateLock) {
             // cancelAll() ya limpió el estado, y puede haber otro worker en marcha
             if (workerGeneration != generation) return
-            if (pauseRequested) {
+            val failed = _activeJob.value
+            if (blocked && !pauseRequested && failed != null) {
+                // YouTube sigue bloqueando: la cola queda en pausa en vez de perderse
+                pausedItem = failed.copy(status = Status.QUEUED, error = null)
+                pauseRequested = true
+                _activeJob.value = failed.copy(status = Status.PAUSED)
+                stopService = true
+            } else if (pauseRequested) {
                 // Si la descarga terminó justo al pausar, queda pausada la siguiente
                 val paused = pausedItem ?: queue.poll()
                 pausedItem = paused
@@ -394,23 +417,30 @@ object SequentialDownloadEngine {
         var attempt = 0
         var botCheckAttempt = 0
         var networkAttempt = 0
+        var forbiddenAttempt = 0
+        var lastForbiddenProgress = 0f
         var lastNotificationAtMs = 0L
         DownloadProgressTracker.resetStats()
         while (true) {
-            if (pauseRequested) {
+            if (wasPaused(item)) {
                 holdPaused(item)
                 return false
             }
             val notifId = item.id.hashCode()
             val outDir = File(item.outputDirPath).apply { mkdirs() }
+            deleteOldSidecars(outDir)
             val sidecar = File(outDir, sidecarName(item)).apply { writeText(item.url) }
 
             // Conserva el progreso ya logrado: al reanudar no vuelve a 0 %
+            val prep = PrepTimer()
             val current = latest(item).copy(
                 status = Status.RUNNING,
                 error = null,
                 speedBytesPerSec = null,
                 etaSeconds = null,
+                step = prep.step,
+                stepSinceMs = prep.sinceMs,
+                prepLog = null,
             )
             _activeJob.value = current
 
@@ -469,7 +499,7 @@ object SequentialDownloadEngine {
                 return false
             }
 
-            try {
+            val failure: String = try {
                 val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
                     val pct = progress.coerceIn(0f, 100f)
                     val stats = if (!line.isNullOrBlank()) {
@@ -481,14 +511,22 @@ object SequentialDownloadEngine {
                     val active = _activeJob.value
                     // Líneas tardías tras pausar o cancelar no deben pisar el estado
                     if (active != null && active.id == item.id && active.status == Status.RUNNING) {
+                        val stepChanged = prep.onLine(line.orEmpty(), stats?.speedBytesPerSec != null)
                         val updated = active.copy(
                             progress = if (pct > 0f) pct / 100f else active.progress,
                             totalBytes = stats?.totalBytes ?: active.totalBytes,
                             downloadedBytes = stats?.downloadedBytes ?: active.downloadedBytes,
                             speedBytesPerSec = stats?.speedBytesPerSec ?: active.speedBytesPerSec,
                             etaSeconds = stats?.etaSeconds ?: active.etaSeconds,
+                            step = prep.step,
+                            stepSinceMs = prep.sinceMs,
+                            prepLog = prep.log,
                         )
                         _activeJob.value = updated
+                        val newStep = prep.step
+                        if (stepChanged && newStep != null) {
+                            showWaiting(context, item.title, "$newStep…")
+                        }
                         // Android descarta avisos si llegan demasiado seguidos
                         val now = System.currentTimeMillis()
                         if (pct > 0f && now - lastNotificationAtMs >= NOTIFICATION_INTERVAL_MS) {
@@ -513,90 +551,68 @@ object SequentialDownloadEngine {
                     downloadsSinceBotCheck.incrementAndGet()
                     DownloadProgressTracker.clearLastProgressLine()
                     return false
-                } else {
-                    val msg = res.out ?: "Exit code ${res.exitCode}"
-                    throwIfCancelled(item)
-                    if (wasPaused(item)) {
-                        holdPaused(item)
-                        return false
-                    }
-                    if (isBotCheck(msg)) {
-                        val action = handleBotCheck(context, item, botCheckAttempt)
-                        if (action == RateLimitAction.RETRY) {
-                            botCheckAttempt++
-                            continue
-                        }
-                        _activeJob.value = current.copy(status = Status.FAILED, error = botCheckErrorMessage(botCheckAttempt))
-                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                        return true
-                    }
-                    if (isRateLimited(msg)) {
-                        val handled = handleRateLimit(context, item, attempt)
-                        if (handled == RateLimitAction.RETRY) {
-                            attempt++
-                            continue
-                        }
-                        _activeJob.value = current.copy(status = Status.FAILED, error = rateLimitErrorMessage(attempt))
-                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                        return true
-                    }
-                    if (isNetworkError(msg)) {
-                        val handled = handleNetworkError(context, item, networkAttempt)
-                        if (handled == RateLimitAction.RETRY) {
-                            networkAttempt++
-                            continue
-                        }
-                        _activeJob.value = current.copy(status = Status.FAILED, error = networkErrorMessage(networkAttempt))
-                        NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                        return false
-                    }
-                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
-                    _activeJob.value = current.copy(status = Status.FAILED, error = msg)
-                    return false
                 }
+                res.out ?: "Exit code ${res.exitCode}"
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                val msg = t.message ?: t::class.java.simpleName
-                throwIfCancelled(item)
-                if (wasPaused(item)) {
-                    holdPaused(item)
-                    return false
-                }
-                if (isBotCheck(msg)) {
-                    val action = handleBotCheck(context, item, botCheckAttempt)
-                    if (action == RateLimitAction.RETRY) {
+                t.message ?: t::class.java.simpleName
+            }
+
+            throwIfCancelled(item)
+            if (wasPaused(item)) {
+                holdPaused(item)
+                return false
+            }
+
+            // Si YouTube bloquea, la cola se detiene (true); si no, sigue con la próxima
+            val stopQueue: Boolean
+            val finalError: String
+            when {
+                isBotCheck(failure) -> {
+                    if (handleBotCheck(context, item, botCheckAttempt) == RateLimitAction.RETRY) {
                         botCheckAttempt++
                         continue
                     }
-                    _activeJob.value = current.copy(status = Status.FAILED, error = botCheckErrorMessage(botCheckAttempt))
-                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                    return true
+                    stopQueue = true
+                    finalError = botCheckErrorMessage(botCheckAttempt)
                 }
-                if (isRateLimited(msg)) {
-                    val handled = handleRateLimit(context, item, attempt)
-                    if (handled == RateLimitAction.RETRY) {
+                isRateLimited(failure) -> {
+                    if (handleRateLimit(context, item, attempt) == RateLimitAction.RETRY) {
                         attempt++
                         continue
                     }
-                    _activeJob.value = current.copy(status = Status.FAILED, error = rateLimitErrorMessage(attempt))
-                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                    return true
+                    stopQueue = true
+                    finalError = rateLimitErrorMessage(attempt)
                 }
-                if (isNetworkError(msg)) {
-                    val handled = handleNetworkError(context, item, networkAttempt)
-                    if (handled == RateLimitAction.RETRY) {
+                isForbidden(failure) -> {
+                    // Si avanzó desde el último 403, vuelve a tener todos los intentos
+                    val progress = latest(item).progress
+                    if (progress > lastForbiddenProgress) forbiddenAttempt = 0
+                    lastForbiddenProgress = progress
+                    if (handleForbidden(context, item, forbiddenAttempt) == RateLimitAction.RETRY) {
+                        forbiddenAttempt++
+                        continue
+                    }
+                    stopQueue = false
+                    finalError = forbiddenErrorMessage(forbiddenAttempt)
+                }
+                isNetworkError(failure) -> {
+                    if (handleNetworkError(context, item, networkAttempt) == RateLimitAction.RETRY) {
                         networkAttempt++
                         continue
                     }
-                    _activeJob.value = current.copy(status = Status.FAILED, error = networkErrorMessage(networkAttempt))
-                    NotificationUtil.notifyFailedSilently(context, notifId, item.title, _activeJob.value!!.error!!)
-                    return false
+                    stopQueue = false
+                    finalError = networkErrorMessage(networkAttempt)
                 }
-                NotificationUtil.notifyFailedSilently(context, notifId, item.title, msg)
-                _activeJob.value = current.copy(status = Status.FAILED, error = msg)
-                return false
+                else -> {
+                    stopQueue = false
+                    finalError = failure
+                }
             }
+            NotificationUtil.notifyFailedSilently(context, notifId, item.title, finalError)
+            _activeJob.value = latest(item).copy(status = Status.FAILED, error = finalError)
+            return stopQueue
         }
     }
 
@@ -621,6 +637,38 @@ object SequentialDownloadEngine {
         return parts.joinToString(" · ").ifEmpty { null }
     }
 
+    /** Mide cuánto tarda cada paso desde que arranca yt-dlp hasta que bajan los primeros MB. */
+    private class PrepTimer {
+        var step: String? = "Arrancando yt-dlp"
+            private set
+        var sinceMs: Long = System.currentTimeMillis()
+            private set
+        private val done = mutableListOf<String>()
+        private var requests = 0
+
+        val log: String? get() = done.joinToString(" · ").ifEmpty { null }
+
+        /** Devuelve true si [line] marca un cambio de paso. */
+        fun onLine(line: String, downloading: Boolean): Boolean {
+            if (step == null) return false
+            val next = when {
+                downloading -> null
+                line.contains("as required by the site") -> "Esperando a YouTube"
+                line.startsWith("[youtube") -> "Consultando YouTube"
+                line.startsWith("[info]") || line.startsWith("[download]") -> "Abriendo la descarga"
+                else -> step
+            }
+            if (line.startsWith("[youtube") && line.contains("Downloading")) requests++
+            if (next == step) return false
+            val now = System.currentTimeMillis()
+            val extra = if (step == "Consultando YouTube") " ($requests consultas)" else ""
+            done += "$step ${(now - sinceMs) / 1000} s$extra"
+            step = next
+            sinceMs = now
+            return true
+        }
+    }
+
     private enum class RateLimitAction { RETRY, FAIL }
 
     private fun isRateLimited(message: String): Boolean {
@@ -633,9 +681,13 @@ object SequentialDownloadEngine {
 
     private fun isBotCheck(message: String): Boolean {
         val lower = message.lowercase()
+        // "Sign in to confirm your age" es restricción de edad, no un bloqueo
         return lower.contains("not a bot") ||
-            lower.contains("sign in to confirm")
+            (lower.contains("sign in to confirm") && !lower.contains("your age"))
     }
+
+    private fun isForbidden(message: String): Boolean =
+        message.lowercase().contains("http error 403")
 
     private fun isNetworkError(message: String): Boolean {
         val lower = message.lowercase()
@@ -655,23 +707,19 @@ object SequentialDownloadEngine {
         if (attempt >= NETWORK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
         val message = "Sin conexión o DNS falló. Esperando red..."
-        _activeJob.value = _activeJob.value?.copy(
-            status = Status.PAUSED,
-            error = message,
-        )
-        showWaiting(context, item.title, message)
+        showRetryMessage(context, item, message)
 
-        waitForValidatedNetwork(context, maxWaitMs = 60_000L)
+        waitForValidatedNetwork(context, item, maxWaitMs = 60_000L)
 
-        delay(NETWORK_RETRY_DELAYS_MS[attempt])
+        pausableDelay(item, NETWORK_RETRY_DELAYS_MS[attempt])
         return RateLimitAction.RETRY
     }
 
-    private suspend fun waitForValidatedNetwork(context: Context, maxWaitMs: Long) {
+    private suspend fun waitForValidatedNetwork(context: Context, item: JobItem, maxWaitMs: Long) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return
         val start = System.currentTimeMillis()
-        while (System.currentTimeMillis() - start < maxWaitMs) {
+        while (System.currentTimeMillis() - start < maxWaitMs && !wasPaused(item)) {
             val network = cm.activeNetwork ?: run {
                 delay(2_000L)
                 return@run null
@@ -693,17 +741,24 @@ object SequentialDownloadEngine {
     ): RateLimitAction {
         if (attempt >= RATE_LIMIT_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
-        val base = RATE_LIMIT_RETRY_DELAYS_MS[attempt]
-        val jitter = (base * 0.2).toLong()
-        val waitMs = base + Random.nextLong(-jitter, jitter + 1)
-        val waitMinutes = waitMs / 60_000L
-        val message = "YouTube bloqueó temporalmente (429). Reintentando en $waitMinutes min."
-        _activeJob.value = _activeJob.value?.copy(
-            status = Status.PAUSED,
-            error = message,
-        )
-        showWaiting(context, item.title, message)
-        delay(waitMs)
+        val waitMs = withJitter(RATE_LIMIT_RETRY_DELAYS_MS[attempt])
+        waitToRetry(context, item, "YouTube bloqueó temporalmente (429). Reintento a las ${clockTime(waitMs)}.", waitMs)
+        return RateLimitAction.RETRY
+    }
+
+    /** 403 a mitad de descarga: se pide un enlace nuevo y continúa desde donde iba. */
+    private suspend fun handleForbidden(
+        context: Context,
+        item: JobItem,
+        attempt: Int,
+    ): RateLimitAction {
+        // YouTube está desconfiando: las siguientes descargas se espacian más
+        lastBotCheckAtMs = System.currentTimeMillis()
+        downloadsSinceBotCheck.set(0)
+        if (attempt >= FORBIDDEN_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
+
+        val waitMs = withJitter(FORBIDDEN_RETRY_DELAYS_MS[attempt])
+        waitToRetry(context, item, "YouTube cortó la descarga (403). Reintento a las ${clockTime(waitMs)}.", waitMs)
         return RateLimitAction.RETRY
     }
 
@@ -714,24 +769,59 @@ object SequentialDownloadEngine {
     ): RateLimitAction {
         if (attempt >= BOT_CHECK_RETRY_DELAYS_MS.size) return RateLimitAction.FAIL
 
-        val base = BOT_CHECK_RETRY_DELAYS_MS[attempt]
-        val jitter = (base * 0.2).toLong()
-        val waitMs = base + Random.nextLong(-jitter, jitter + 1)
-        val waitMinutes = waitMs / 60_000L
-        val message = "YouTube pidió verificación (bot check). Reintentando en $waitMinutes min."
-        _activeJob.value = _activeJob.value?.copy(
-            status = Status.PAUSED,
-            error = message,
-        )
-        showWaiting(context, item.title, message)
         lastBotCheckAtMs = System.currentTimeMillis()
         downloadsSinceBotCheck.set(0)
-        delay(waitMs)
+        val waitMs = withJitter(BOT_CHECK_RETRY_DELAYS_MS[attempt])
+        waitToRetry(context, item, "YouTube pidió verificación (bot check). Reintento a las ${clockTime(waitMs)}.", waitMs)
         return RateLimitAction.RETRY
+    }
+
+    private fun withJitter(base: Long): Long {
+        val jitter = (base * 0.2).toLong()
+        return base + Random.nextLong(-jitter, jitter + 1)
+    }
+
+    /** Hora a la que terminará una espera de [waitMs], por ejemplo "5:47". */
+    private fun clockTime(waitMs: Long): String =
+        SimpleDateFormat("h:mm", Locale.US).format(Date(System.currentTimeMillis() + waitMs))
+
+    /** Espera [waitMs] mostrando [message]. Termina antes si el usuario pausa. */
+    private suspend fun waitToRetry(
+        context: Context,
+        item: JobItem,
+        message: String,
+        waitMs: Long,
+    ) {
+        showRetryMessage(context, item, message)
+        pausableDelay(item, waitMs)
+    }
+
+    private fun showRetryMessage(context: Context, item: JobItem, message: String) {
+        val active = _activeJob.value
+        if (active == null || active.id != item.id || active.status != Status.RUNNING) return
+        _activeJob.value = active.copy(
+            error = message,
+            step = null,
+            speedBytesPerSec = null,
+            etaSeconds = null,
+        )
+        showWaiting(context, item.title, message)
+    }
+
+    private suspend fun pausableDelay(item: JobItem, waitMs: Long) {
+        val end = System.currentTimeMillis() + waitMs
+        while (!wasPaused(item)) {
+            val left = end - System.currentTimeMillis()
+            if (left <= 0L) return
+            delay(left.coerceAtMost(500L))
+        }
     }
 
     private fun rateLimitErrorMessage(attempt: Int): String =
         "YouTube bloqueó temporalmente (429). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
+
+    private fun forbiddenErrorMessage(attempt: Int): String =
+        "YouTube cortó la descarga (403). Reintentos agotados ($attempt). Espera unas horas y vuelve a descargarlo: seguirá desde donde iba."
 
     private fun botCheckErrorMessage(attempt: Int): String =
         "YouTube pidió verificación (bot check). Reintentos agotados ($attempt). Espera unos minutos y reintenta."
