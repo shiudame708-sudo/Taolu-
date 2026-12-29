@@ -35,6 +35,13 @@ class SequentialDownloadViewModel : ViewModel() {
         SequentialDownloadEngine.pauseActive(context)
     }
 
+    fun resumeQueue(context: Context) {
+        SequentialDownloadEngine.resumeQueue(
+            context = context,
+            serviceClass = DownloadService::class.java,
+        )
+    }
+
     fun cancelAll(context: Context) {
         SequentialDownloadEngine.cancelAll(
             context = context,
