@@ -183,7 +183,7 @@ object NotificationUtil {
         serviceNotification =
             NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
-                .setContentTitle(context.getString(R.string.service_title))
+                .setContentTitle("Taolu está descargando…")
                 .setContentText(text)
                 .setOngoing(true)
                 .setSilent(true)
@@ -304,6 +304,7 @@ object NotificationUtil {
         progress: Int,
         indeterminate: Boolean,
         paused: Boolean,
+        detail: String? = null,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             createNotificationChannel()
@@ -313,21 +314,26 @@ object NotificationUtil {
         val safeProgress = progress.coerceIn(0, PROGRESS_MAX)
         val statusText =
             when {
+                detail != null -> detail
                 paused -> "En pausa ($safeProgress%)"
                 indeterminate -> "Preparando..."
                 else -> "Descargando... $safeProgress%"
             }
+        // Con la notificación plegada solo se ve el título, así que el porcentaje va ahí
+        val fullTitle = if (safeProgress > 0) "$safeProgress% · $title" else title
 
         val notification =
-            NotificationCompat.Builder(context, SILENT_PROGRESS_CHANNEL_ID)
+            NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
-                .setContentTitle(title)
+                .setContentTitle(fullTitle)
                 .setContentText(statusText)
                 .setContentIntent(createMainActivityPendingIntent(context))
                 .setProgress(PROGRESS_MAX, safeProgress, indeterminate && !paused)
                 .setOngoing(!paused)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
+                .setShowWhen(false)
+                .setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .build()
