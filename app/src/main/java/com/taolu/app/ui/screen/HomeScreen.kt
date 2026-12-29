@@ -1,6 +1,7 @@
 package com.taolu.app.ui.screen
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,10 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +25,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,8 +40,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -58,6 +68,8 @@ import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.QualityOptions
+import com.taolu.app.util.SearchHistory
+import com.taolu.app.util.SearchSuggestions
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.Serializable
@@ -65,11 +77,14 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import org.json.JSONObject
 
 private const val MAX_RESULTS = 15
+private const val SUGGESTION_DELAY_MS = 250L
+private const val MAX_HISTORY_WHILE_TYPING = 3
 private const val SEARCH_CACHE_TTL_MS = 20 * 60 * 1000L // 20 minutos
 
 private data class YoutubeResult(
@@ -109,11 +124,28 @@ fun HomeScreen(
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var selected by remember { mutableStateOf<YoutubeResult?>(null) }
     var lastQuery by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf(SearchHistory.load(context)) }
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var isTyping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query, isTyping) {
+        val text = query.trim()
+        if (!isTyping || text.isEmpty()) {
+            suggestions = emptyList()
+            return@LaunchedEffect
+        }
+        // Espera una pausa al escribir, para no consultar por cada letra
+        delay(SUGGESTION_DELAY_MS)
+        suggestions = SearchSuggestions.fetch(text)
+    }
+
+    BackHandler(enabled = isTyping) { focusManager.clearFocus() }
 
     fun search() {
         val text = query.trim()
         if (text.isEmpty()) return
         focusManager.clearFocus()
+        history = SearchHistory.add(context, text)
         searchJob?.cancel()
         errorMessage = null
 
@@ -171,11 +203,18 @@ fun HomeScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { isTyping = it.isFocused },
             placeholder = { Text("Buscar en YouTube") },
             trailingIcon = {
-                IconButton(onClick = { search() }, enabled = query.isNotBlank() && !isLoading) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Buscar")
+                Row {
+                    if (isTyping && query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Borrar texto")
+                        }
+                    }
+                    IconButton(onClick = { search() }, enabled = query.isNotBlank() && !isLoading) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Buscar")
+                    }
                 }
             },
             singleLine = true,
@@ -187,7 +226,32 @@ fun HomeScreen(
 
         val currentResults = results
         val currentError = errorMessage
+        val typed = query.trim()
+        val shownHistory = if (typed.isEmpty()) {
+            history
+        } else {
+            history.filter { it.contains(typed, ignoreCase = true) }.take(MAX_HISTORY_WHILE_TYPING)
+        }
+        val shownSuggestions = suggestions.filterNot { suggestion ->
+            shownHistory.any { it.equals(suggestion, ignoreCase = true) }
+        }
         when {
+            isTyping && (shownHistory.isNotEmpty() || shownSuggestions.isNotEmpty()) ->
+                SuggestionList(
+                    history = shownHistory,
+                    suggestions = shownSuggestions,
+                    onPick = {
+                        query = it
+                        search()
+                    },
+                    onRemove = { history = SearchHistory.remove(context, it) },
+                    onClearHistory =
+                        if (typed.isEmpty()) {
+                            { history = SearchHistory.clear(context) }
+                        } else {
+                            null
+                        },
+                )
             isLoading -> LoadingMessage()
             currentError != null ->
                 CenteredMessage(currentError, color = MaterialTheme.colorScheme.error)
@@ -226,6 +290,78 @@ fun HomeScreen(
                     onMaxQuality = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
                     onSeeQualities = { choosingQuality = true },
                     onAudio = { download(item, SequentialDownloadEngine.Mode.AUDIO_OPUS) },
+                )
+            }
+        }
+    }
+}
+
+/** Búsquedas anteriores y, debajo, lo que sugiere YouTube. */
+@Composable
+private fun SuggestionList(
+    history: List<String>,
+    suggestions: List<String>,
+    onPick: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClearHistory: (() -> Unit)?,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        // Deja subir los últimos por encima del teclado
+        contentPadding = WindowInsets.ime.asPaddingValues(),
+    ) {
+        items(items = history, key = { "historial:$it" }) { text ->
+            SuggestionRow(
+                icon = Icons.Rounded.History,
+                text = text,
+                onClick = { onPick(text) },
+                onRemove = { onRemove(text) },
+            )
+        }
+        items(items = suggestions, key = { "sugerencia:$it" }) { text ->
+            SuggestionRow(icon = Icons.Rounded.Search, text = text, onClick = { onPick(text) })
+        }
+        if (onClearHistory != null) {
+            item(key = "borrar_historial") {
+                TextButton(onClick = onClearHistory, modifier = Modifier.fillMaxWidth()) {
+                    Text("Borrar historial")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(
+    icon: ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    onRemove: (() -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick)
+                .height(48.dp)
+                .padding(start = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onRemove != null) {
+            IconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Quitar del historial",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
