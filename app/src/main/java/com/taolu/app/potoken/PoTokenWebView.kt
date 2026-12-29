@@ -235,7 +235,14 @@ class PoTokenWebView private constructor(
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
-                    { responseBody -> handleResponseBody(responseBody) },
+                    { responseBody ->
+                        // Una excepción aquí no la captura RxJava: iría al manejador global de errores.
+                        try {
+                            handleResponseBody(responseBody)
+                        } catch (t: Throwable) {
+                            onInitializationErrorCloseAndCancel(t)
+                        }
+                    },
                     this::onInitializationErrorCloseAndCancel
                 )
         )
@@ -320,7 +327,8 @@ class PoTokenWebView private constructor(
     private fun onInitializationErrorCloseAndCancel(error: Throwable) {
         runOnMainThread(generatorEmitter) {
             close()
-            generatorEmitter.onError(error)
+            // tryOnError: si ya venció el timeout, onError() terminaría en el manejador global.
+            generatorEmitter.tryOnError(error)
         }
     }
 
