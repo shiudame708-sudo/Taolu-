@@ -6,6 +6,7 @@ package com.junkfood.seal.download
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.junkfood.seal.DownloadService
 import kotlinx.coroutines.flow.StateFlow
 
 class SequentialDownloadViewModel : ViewModel() {
@@ -27,6 +28,7 @@ class SequentialDownloadViewModel : ViewModel() {
             url = url,
             mode = mode,
             title = title ?: url,
+            serviceClass = DownloadService::class.java,
         )
 
     fun pauseActive(context: Context) {
@@ -34,9 +36,15 @@ class SequentialDownloadViewModel : ViewModel() {
     }
 
     fun cancelAll(context: Context) {
-        SequentialDownloadEngine.cancelAll(context)
+        SequentialDownloadEngine.cancelAll(
+            context = context,
+            serviceClass = DownloadService::class.java,
+        )
     }
 
     fun resumePartialFiles(context: Context): Int =
-        SequentialDownloadEngine.resumePartialFiles(context)
+        SequentialDownloadEngine.resumePartialFiles(
+            context = context,
+            serviceClass = DownloadService::class.java,
+        )
 }
