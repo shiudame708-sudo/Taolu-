@@ -166,7 +166,12 @@ private fun statusLabel(
     val base = when (job.status) {
         SequentialDownloadEngine.Status.QUEUED -> "En cola"
         SequentialDownloadEngine.Status.RUNNING ->
-            if (isActive) "Descargando ${(job.progress * 100).toInt().coerceIn(0, 100)}%" else "Descargando"
+            when {
+                !isActive -> "Descargando"
+                // Sin velocidad todavía: yt-dlp está pidiendo los datos del video
+                job.speedBytesPerSec == null -> "Preparando…"
+                else -> "Descargando ${(job.progress * 100).toInt().coerceIn(0, 100)}%"
+            }
         SequentialDownloadEngine.Status.PAUSED -> "En pausa"
         SequentialDownloadEngine.Status.COMPLETED -> "Completada"
         SequentialDownloadEngine.Status.FAILED -> "Fallida"
