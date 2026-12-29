@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +42,8 @@ object SequentialDownloadEngine {
     private val queue = ConcurrentLinkedQueue<JobItem>()
     private val running = AtomicBoolean(false)
     private var workerJob: Job? = null
+
+    @Volatile private var pauseRequested = false
 
     private val _activeJob = MutableStateFlow<JobItem?>(null)
     val activeJob: StateFlow<JobItem?> = _activeJob.asStateFlow()
@@ -73,11 +76,8 @@ object SequentialDownloadEngine {
         val error: String? = null,
     )
 
-    // 429 (rate limit) backoff: 1, 3, 10 min
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
-    // Bot check backoff: 3, 10, 30 min
     private val BOT_CHECK_RETRY_DELAYS_MS = longArrayOf(180_000L, 600_000L, 1_800_000L)
-    // Errno 7 (DNS/red) backoff: 5, 15, 30 s
     private val NETWORK_RETRY_DELAYS_MS = longArrayOf(5_000L, 15_000L, 30_000L)
 
     private val downloadsSinceBotCheck = AtomicInteger(0)
@@ -104,6 +104,7 @@ object SequentialDownloadEngine {
         queue.add(item)
         syncQueue()
 
+        pauseRequested = false
         serviceClass?.let {
             ContextCompat.startForegroundService(appContext, Intent(appContext, it))
         }
@@ -113,6 +114,7 @@ object SequentialDownloadEngine {
 
     fun pauseActive(context: Context) {
         val current = _activeJob.value ?: return
+        pauseRequested = true
         runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
         _activeJob.value = current.copy(status = Status.PAUSED)
         NotificationUtil.updateProgress(
@@ -123,6 +125,17 @@ object SequentialDownloadEngine {
             indeterminate = true,
             paused = true,
         )
+    }
+
+    fun resumeQueue(context: Context, serviceClass: Class<*>? = null) {
+        pauseRequested = false
+        serviceClass?.let {
+            ContextCompat.startForegroundService(
+                context.applicationContext,
+                Intent(context.applicationContext, it),
+            )
+        }
+        startIfNeeded(context.applicationContext, serviceClass)
     }
 
     fun resumePartialFiles(
@@ -170,6 +183,7 @@ object SequentialDownloadEngine {
     }
 
     fun cancelAll(context: Context, serviceClass: Class<*>? = null) {
+        pauseRequested = false
         queue.clear()
         _activeJob.value?.let { current ->
             runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
@@ -190,24 +204,28 @@ object SequentialDownloadEngine {
             try {
                 mutex.withLock {
                     while (true) {
+                        if (pauseRequested) break
                         val next = queue.poll() ?: break
                         syncQueue()
                         val stopQueue = runItem(context, next)
-                        if (stopQueue) {
-                            break
-                        }
+                        if (stopQueue) break
+                        if (pauseRequested) break
                         if (queue.isNotEmpty()) {
                             val sleepMs = computeDelayBetweenDownloadsMs()
                             delay(sleepMs)
                         }
                     }
                 }
+            } catch (ce: CancellationException) {
+                // cancelAll() solicitó cortar el worker y las esperas
             } finally {
                 _activeJob.value = null
                 running.set(false)
                 syncQueue()
-                serviceClass?.let {
-                    context.stopService(Intent(context, it))
+                if (!pauseRequested) {
+                    serviceClass?.let {
+                        context.stopService(Intent(context, it))
+                    }
                 }
             }
         }
@@ -237,6 +255,11 @@ object SequentialDownloadEngine {
         var botCheckAttempt = 0
         var networkAttempt = 0
         while (true) {
+            if (pauseRequested) {
+                queue.add(item.copy(status = Status.QUEUED))
+                syncQueue()
+                return false
+            }
             val notifId = item.id.hashCode()
             val outDir = File(item.outputDirPath).apply { mkdirs() }
             val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
@@ -322,6 +345,11 @@ object SequentialDownloadEngine {
                     return false
                 } else {
                     val msg = res.out ?: "Exit code ${res.exitCode}"
+                    if (pauseRequested) {
+                        queue.add(item.copy(status = Status.QUEUED))
+                        syncQueue()
+                        return false
+                    }
                     if (isBotCheck(msg)) {
                         val action = handleBotCheck(context, item, notifId, botCheckAttempt)
                         if (action == RateLimitAction.RETRY) {
@@ -356,10 +384,12 @@ object SequentialDownloadEngine {
                     _activeJob.value = current.copy(status = Status.FAILED, error = msg)
                     return false
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
                 val msg = t.message ?: t::class.java.simpleName
-                if (_activeJob.value?.status == Status.PAUSED) {
-                    queue.add(current.copy(status = Status.QUEUED))
+                if (pauseRequested) {
+                    queue.add(item.copy(status = Status.QUEUED))
                     syncQueue()
                     return false
                 }
