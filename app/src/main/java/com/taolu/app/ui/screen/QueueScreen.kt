@@ -151,14 +151,6 @@ private fun JobCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // Temporal: para saber en qué se va el tiempo de preparación
-                job.prepLog?.let { log ->
-                    Text(
-                        text = log,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 job.error?.takeIf { it.isNotBlank() }?.let { err ->
                     Text(
                         text = err,
