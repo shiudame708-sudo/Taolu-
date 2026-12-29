@@ -105,7 +105,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("debug")
+            // La clave fija solo existe en GitHub Actions. Sin ella se firma con la de pruebas.
+            signingConfig =
+                signingConfigs.getByName(
+                    if (keystorePropertiesFile.exists()) "githubPublish" else "debug"
+                )
         }
         debug {
             if (keystorePropertiesFile.exists()) {
