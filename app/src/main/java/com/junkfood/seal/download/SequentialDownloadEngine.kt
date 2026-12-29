@@ -49,6 +49,9 @@ object SequentialDownloadEngine {
     // Cliente de YouTube que no exige resolver un reto de JavaScript. Ese reto tarda más
     // de 10 s en cada video. Si no trae la calidad pedida, se repite con los normales.
     private const val FAST_CLIENT = "youtube:player_client=visionos"
+    // Si YouTube rechaza el modo rápido, no se vuelve a intentar durante este tiempo
+    private const val FAST_MODE_COOLDOWN_MS = 2 * 60 * 60 * 1000L
+    @Volatile private var fastModeRejectedAtMs = 0L
 
     // Una sola notificación: el progreso ocupa la del servicio en primer plano
     private const val PROGRESS_NOTIFICATION_ID = NotificationUtil.SERVICE_NOTIFICATION_ID
@@ -424,7 +427,9 @@ object SequentialDownloadEngine {
         var forbiddenAttempt = 0
         var lastForbiddenProgress = 0f
         // Con cookies no: ese cliente no las admite
-        var fastMode = !CookieManager.hasCookies(context)
+        var fastMode = !CookieManager.hasCookies(context) &&
+            System.currentTimeMillis() - fastModeRejectedAtMs >= FAST_MODE_COOLDOWN_MS
+        var fastModeResult: String? = null
         var lastNotificationAtMs = 0L
         DownloadProgressTracker.resetStats()
         while (true) {
@@ -438,7 +443,7 @@ object SequentialDownloadEngine {
             val sidecar = File(outDir, sidecarName(item)).apply { writeText(item.url) }
 
             // Conserva el progreso ya logrado: al reanudar no vuelve a 0 %
-            val prep = PrepTimer(fastMode)
+            val prep = PrepTimer(fastMode, fastModeResult)
             val current = latest(item).copy(
                 status = Status.RUNNING,
                 error = null,
@@ -446,7 +451,7 @@ object SequentialDownloadEngine {
                 etaSeconds = null,
                 step = prep.step,
                 stepSinceMs = prep.sinceMs,
-                prepLog = null,
+                prepLog = prep.log,
             )
             _activeJob.value = current
 
@@ -581,12 +586,19 @@ object SequentialDownloadEngine {
                 return false
             }
 
-            val usedFastMode = fastMode
-            if (!isNetworkError(failure)) fastMode = false
-            val blockedByYouTube =
-                isBotCheck(failure) || isRateLimited(failure) || isForbidden(failure)
-            // El modo rápido no sirvió para este video: se repite enseguida con el normal
-            if (usedFastMode && !fastMode && !blockedByYouTube) continue
+            if (fastMode && !isNetworkError(failure)) {
+                fastMode = false
+                val rejected = isBotCheck(failure) || isRateLimited(failure) || isForbidden(failure)
+                if (rejected) fastModeRejectedAtMs = System.currentTimeMillis()
+                fastModeResult = when {
+                    isBotCheck(failure) -> "Modo rápido: pidió verificación"
+                    isRateLimited(failure) -> "Modo rápido: bloqueado (429)"
+                    isForbidden(failure) -> "Modo rápido: cortado (403)"
+                    else -> "Modo rápido: no disponible"
+                }
+                // Se repite enseguida con el normal, salvo 429: ahí sí hay que esperar
+                if (!isRateLimited(failure)) continue
+            }
 
             // Si YouTube bloquea, la cola se detiene (true); si no, sigue con la próxima
             val stopQueue: Boolean
@@ -661,14 +673,14 @@ object SequentialDownloadEngine {
     }
 
     /** Mide cuánto tarda cada paso desde que arranca yt-dlp hasta que bajan los primeros MB. */
-    private class PrepTimer(fastMode: Boolean) {
+    private class PrepTimer(fastMode: Boolean, previousResult: String?) {
         private val queryStep =
             if (fastMode) "Consulta rápida a YouTube" else "Consultando YouTube"
         var step: String? = "Arrancando yt-dlp"
             private set
         var sinceMs: Long = System.currentTimeMillis()
             private set
-        private val done = mutableListOf<String>()
+        private val done = listOfNotNull(previousResult).toMutableList()
         private var requests = 0
 
         val log: String? get() = done.joinToString(" · ").ifEmpty { null }
