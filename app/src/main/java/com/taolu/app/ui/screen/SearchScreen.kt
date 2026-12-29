@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.junkfood.seal.download.VideoQuality
+import com.taolu.app.ui.component.QualityOptions
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     viewModel: SequentialDownloadViewModel,
@@ -42,12 +49,37 @@ fun SearchScreen(
     val context = LocalContext.current
     var url by remember { mutableStateOf("") }
     var selectedMode by remember { mutableStateOf(SequentialDownloadEngine.Mode.VIDEO) }
+    var qualityUrl by remember { mutableStateOf<String?>(null) }
     val activeJob by viewModel.activeJob.collectAsState()
 
     val trimmedUrl = url.trim()
     val isValidUrl = trimmedUrl.isNotEmpty() &&
         (trimmedUrl.startsWith("http://", ignoreCase = true) ||
             trimmedUrl.startsWith("https://", ignoreCase = true))
+    val isVideo = selectedMode == SequentialDownloadEngine.Mode.VIDEO
+
+    fun ifValidUrl(action: () -> Unit) {
+        if (isValidUrl) {
+            action()
+        } else {
+            Toast.makeText(context, "Ingresa una URL válida (http/https)", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun download(link: String, quality: VideoQuality? = null) {
+        viewModel.enqueue(
+            context = context,
+            url = link,
+            mode = selectedMode,
+            title = quality?.videoTitle,
+            quality = quality,
+            // Sin una calidad elegida, baja la más alta que el celular reproduzca
+            maxQuality = quality == null,
+        )
+        Toast.makeText(context, "Agregado a la cola", Toast.LENGTH_SHORT).show()
+        url = ""
+        qualityUrl = null
+    }
 
     Column(
         modifier = modifier
@@ -116,23 +148,7 @@ fun SearchScreen(
         }
 
         Button(
-            onClick = {
-                if (isValidUrl) {
-                    viewModel.enqueue(
-                        context = context,
-                        url = trimmedUrl,
-                        mode = selectedMode,
-                    )
-                    Toast.makeText(context, "Encolado", Toast.LENGTH_SHORT).show()
-                    url = ""
-                } else {
-                    Toast.makeText(
-                        context,
-                        "Ingresa una URL válida (http/https)",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            },
+            onClick = { ifValidUrl { download(trimmedUrl) } },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -143,9 +159,24 @@ fun SearchScreen(
             ),
         ) {
             Text(
-                text = "Descargar",
+                text = if (isVideo) "Video en máxima calidad" else "Descargar audio (Opus)",
                 style = MaterialTheme.typography.labelLarge,
             )
+        }
+
+        if (isVideo) {
+            OutlinedButton(
+                onClick = { ifValidUrl { qualityUrl = trimmedUrl } },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Text(
+                    text = "Ver calidades",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -176,6 +207,20 @@ fun SearchScreen(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+            )
+        }
+    }
+
+    qualityUrl?.let { link ->
+        ModalBottomSheet(
+            onDismissRequest = { qualityUrl = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            QualityOptions(
+                title = "Elige la calidad",
+                url = link,
+                onPick = { download(link, it) },
+                onMax = { download(link) },
             )
         }
     }
