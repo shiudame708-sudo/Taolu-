@@ -109,10 +109,10 @@ class App : Application() {
                 UpdateUtil.deleteOutdatedApk()
             } catch (th: Throwable) {
                 withContext(Dispatchers.Main) { startCrashReportActivity(th) }
+                return@launch
             }
-        }
 
-        applicationScope.launch((Dispatchers.IO)) {
+            // Va en la misma corrutina: actualizar yt-dlp exige que init() haya terminado
             try {
                 val autoUpdateEnabled = YT_DLP_AUTO_UPDATE.getBoolean()
                 val lastUpdate = YT_DLP_UPDATE_TIME.getLong()
