@@ -76,9 +76,7 @@ object SequentialDownloadEngine {
     // Bot check backoff: 3, 10, 30 min
     private val BOT_CHECK_RETRY_DELAYS_MS = longArrayOf(180_000L, 600_000L, 1_800_000L)
 
-    // Contador de descargas desde el último bot check (para el delay progresivo)
     private val downloadsSinceBotCheck = AtomicInteger(0)
-    // Timestamp del último bot check (para el delay de 60-90 s durante 30 min)
     @Volatile private var lastBotCheckAtMs: Long = 0L
 
     fun enqueue(
@@ -173,6 +171,9 @@ object SequentialDownloadEngine {
             runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
             _activeJob.value = current.copy(status = Status.CANCELLED)
         }
+        workerJob?.cancel()
+        workerJob = null
+        running.set(false)
         syncQueue()
         serviceClass?.let {
             context.applicationContext.stopService(Intent(context.applicationContext, it))
@@ -208,12 +209,6 @@ object SequentialDownloadEngine {
         }
     }
 
-    /**
-     * Delay progresivo entre descargas:
-     * - Si el bot check fue reciente (< 30 min), 60-90 s.
-     * - Si no, 5-10 s para las 2 primeras descargas desde el último bot check,
-     *   20-40 s desde la tercera.
-     */
     private fun computeDelayBetweenDownloadsMs(): Long {
         val now = System.currentTimeMillis()
         val withinBotCheckCooldown = (now - lastBotCheckAtMs) < 30 * 60 * 1000L
