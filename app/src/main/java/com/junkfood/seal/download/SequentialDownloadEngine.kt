@@ -18,7 +18,7 @@ import com.taolu.app.util.StorageManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -27,10 +27,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,11 +41,20 @@ object SequentialDownloadEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
-    private val queue = ConcurrentLinkedQueue<JobItem>()
+    private val queue = ConcurrentLinkedDeque<JobItem>()
     private val running = AtomicBoolean(false)
     private var workerJob: Job? = null
 
     @Volatile private var pauseRequested = false
+
+    // Protege los tres campos siguientes junto con pauseRequested y running
+    private val stateLock = Any()
+    // Descarga pausada: se conserva fuera de la cola y vuelve al frente al reanudar
+    private var pausedItem: JobItem? = null
+    // Id de la descarga cuyo proceso mató pauseActive()
+    @Volatile private var interruptedId: String? = null
+    // Sube en cada cancelAll(): un worker viejo no puede tocar el estado del nuevo
+    private var generation = 0
 
     private val _activeJob = MutableStateFlow<JobItem?>(null)
     val activeJob: StateFlow<JobItem?> = _activeJob.asStateFlow()
@@ -108,7 +119,7 @@ object SequentialDownloadEngine {
         queue.add(item)
         syncQueue()
 
-        pauseRequested = false
+        releasePaused()
         serviceClass?.let {
             ContextCompat.startForegroundService(appContext, Intent(appContext, it))
         }
@@ -118,9 +129,11 @@ object SequentialDownloadEngine {
 
     fun pauseActive(context: Context) {
         val current = _activeJob.value ?: return
+        if (current.status != Status.RUNNING) return
+        interruptedId = current.id
         pauseRequested = true
-        runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
         _activeJob.value = current.copy(status = Status.PAUSED)
+        runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
         NotificationUtil.updateProgress(
             context = context.applicationContext,
             notificationId = current.id.hashCode(),
@@ -132,7 +145,7 @@ object SequentialDownloadEngine {
     }
 
     fun resumeQueue(context: Context, serviceClass: Class<*>? = null) {
-        pauseRequested = false
+        releasePaused()
         serviceClass?.let {
             ContextCompat.startForegroundService(
                 context.applicationContext,
@@ -187,51 +200,117 @@ object SequentialDownloadEngine {
     }
 
     fun cancelAll(context: Context, serviceClass: Class<*>? = null) {
-        pauseRequested = false
-        queue.clear()
-        _activeJob.value?.let { current ->
-            runCatching { YoutubeDL.getInstance().destroyProcessById(current.id) }
-            _activeJob.value = current.copy(status = Status.CANCELLED)
+        val current = _activeJob.value
+        synchronized(stateLock) {
+            generation++
+            pauseRequested = false
+            pausedItem = null
+            interruptedId = null
+            queue.clear()
+            // Primero la corrutina y luego el proceso: así runItem() sabe que fue una cancelación
+            workerJob?.cancel()
+            workerJob = null
+            _activeJob.value = null
+            running.set(false)
         }
-        workerJob?.cancel()
-        workerJob = null
-        running.set(false)
         syncQueue()
+        current?.let {
+            runCatching { YoutubeDL.getInstance().destroyProcessById(it.id) }
+            NotificationUtil.cancelNotification(it.id.hashCode())
+        }
         serviceClass?.let {
             context.applicationContext.stopService(Intent(context.applicationContext, it))
         }
     }
 
+    /** Quita la pausa y devuelve al frente de la cola la descarga pausada, si la hay. */
+    private fun releasePaused() {
+        synchronized(stateLock) {
+            pauseRequested = false
+            pausedItem?.let { queue.addFirst(it) }
+            pausedItem = null
+        }
+        syncQueue()
+    }
+
+    /** Guarda [item] como pausado, o lo devuelve al frente si ya se pidió reanudar. */
+    private fun holdPaused(item: JobItem) {
+        synchronized(stateLock) {
+            interruptedId = null
+            val queued = item.copy(status = Status.QUEUED)
+            if (pauseRequested) pausedItem = queued else queue.addFirst(queued)
+        }
+        syncQueue()
+    }
+
+    private fun wasPaused(item: JobItem): Boolean =
+        pauseRequested || interruptedId == item.id
+
     private fun startIfNeeded(context: Context, serviceClass: Class<*>?) {
-        if (!running.compareAndSet(false, true)) return
-        workerJob = scope.launch {
-            try {
-                mutex.withLock {
-                    while (true) {
-                        if (pauseRequested) break
-                        val next = queue.poll() ?: break
-                        syncQueue()
-                        val stopQueue = runItem(context, next)
-                        if (stopQueue) break
-                        if (pauseRequested) break
-                        if (queue.isNotEmpty()) {
-                            val sleepMs = computeDelayBetweenDownloadsMs()
-                            delay(sleepMs)
+        synchronized(stateLock) {
+            if (!running.compareAndSet(false, true)) return
+            val myGeneration = generation
+            workerJob = scope.launch {
+                var blocked = false
+                try {
+                    mutex.withLock {
+                        while (true) {
+                            if (pauseRequested) break
+                            val next = queue.poll() ?: break
+                            syncQueue()
+                            blocked = runItem(context, next)
+                            if (blocked) break
+                            if (pauseRequested) break
+                            if (queue.isNotEmpty()) {
+                                // Entre descargas no hay ninguna activa que pausar
+                                _activeJob.value = null
+                                val sleepMs = computeDelayBetweenDownloadsMs()
+                                delay(sleepMs)
+                            }
                         }
                     }
-                }
-            } catch (ce: CancellationException) {
-                // cancelAll() solicitó cortar el worker y las esperas
-            } finally {
-                _activeJob.value = null
-                running.set(false)
-                syncQueue()
-                if (!pauseRequested) {
-                    serviceClass?.let {
-                        context.stopService(Intent(context, it))
-                    }
+                } catch (ce: CancellationException) {
+                    // cancelAll() solicitó cortar el worker y las esperas
+                } finally {
+                    finishWorker(context, serviceClass, myGeneration, blocked)
                 }
             }
+        }
+    }
+
+    private fun finishWorker(
+        context: Context,
+        serviceClass: Class<*>?,
+        workerGeneration: Int,
+        blocked: Boolean,
+    ) {
+        var stopService = false
+        var restart = false
+        synchronized(stateLock) {
+            // cancelAll() ya limpió el estado, y puede haber otro worker en marcha
+            if (workerGeneration != generation) return
+            if (pauseRequested) {
+                // Si la descarga terminó justo al pausar, queda pausada la siguiente
+                val paused = pausedItem ?: queue.poll()
+                pausedItem = paused
+                val last = _activeJob.value
+                _activeJob.value =
+                    (if (last != null && last.id == paused?.id) last else paused)
+                        ?.copy(status = Status.PAUSED)
+                if (paused == null) pauseRequested = false
+            } else {
+                _activeJob.value = null
+            }
+            running.set(false)
+            if (!pauseRequested) {
+                restart = !blocked && queue.isNotEmpty()
+                stopService = !restart
+            }
+        }
+        syncQueue()
+        if (restart) startIfNeeded(context, serviceClass)
+        if (stopService) {
+            serviceClass?.let { context.stopService(Intent(context, it)) }
         }
     }
 
@@ -261,8 +340,7 @@ object SequentialDownloadEngine {
         DownloadProgressTracker.resetStats()
         while (true) {
             if (pauseRequested) {
-                queue.add(item.copy(status = Status.QUEUED))
-                syncQueue()
+                holdPaused(item)
                 return false
             }
             val notifId = item.id.hashCode()
@@ -304,6 +382,7 @@ object SequentialDownloadEngine {
                 addOption("--newline")
                 addOption("--sleep-requests", "1")
                 addOption("--retry-sleep", "5")
+                addOption("--retry-sleep", "extractor:5")
                 if (poTokenResult != null) {
                     addOption(
                         "--extractor-args",
@@ -333,6 +412,13 @@ object SequentialDownloadEngine {
                 f.isFile && !f.name.startsWith(".taolu_") && !f.name.endsWith(".part")
             }?.map { it.absolutePath }?.toSet() ?: emptySet()
 
+            // Pausa o cancelación pedidas antes de que yt-dlp arrancara
+            throwIfCancelled(notifId)
+            if (wasPaused(item)) {
+                holdPaused(item)
+                return false
+            }
+
             try {
                 val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
                     val pct = progress.coerceIn(0f, 100f)
@@ -342,22 +428,25 @@ object SequentialDownloadEngine {
                     } else {
                         null
                     }
-                    _activeJob.value =
-                        _activeJob.value?.takeIf { it.id == item.id }?.copy(
+                    val active = _activeJob.value
+                    // Líneas tardías tras pausar o cancelar no deben pisar el estado
+                    if (active != null && active.id == item.id && active.status == Status.RUNNING) {
+                        _activeJob.value = active.copy(
                             progress = pct / 100f,
-                            totalBytes = stats?.totalBytes ?: _activeJob.value?.totalBytes,
-                            downloadedBytes = stats?.downloadedBytes ?: _activeJob.value?.downloadedBytes,
-                            speedBytesPerSec = stats?.speedBytesPerSec ?: _activeJob.value?.speedBytesPerSec,
-                            etaSeconds = stats?.etaSeconds ?: _activeJob.value?.etaSeconds,
+                            totalBytes = stats?.totalBytes ?: active.totalBytes,
+                            downloadedBytes = stats?.downloadedBytes ?: active.downloadedBytes,
+                            speedBytesPerSec = stats?.speedBytesPerSec ?: active.speedBytesPerSec,
+                            etaSeconds = stats?.etaSeconds ?: active.etaSeconds,
                         )
-                    NotificationUtil.updateProgress(
-                        context,
-                        notifId,
-                        item.title,
-                        pct.toInt(),
-                        pct <= 0f,
-                        paused = false,
-                    )
+                        NotificationUtil.updateProgress(
+                            context,
+                            notifId,
+                            item.title,
+                            pct.toInt(),
+                            pct <= 0f,
+                            paused = false,
+                        )
+                    }
                 }
                 if (res.exitCode == 0) {
                     if (sidecar.exists()) sidecar.delete()
@@ -369,9 +458,9 @@ object SequentialDownloadEngine {
                     return false
                 } else {
                     val msg = res.out ?: "Exit code ${res.exitCode}"
-                    if (pauseRequested) {
-                        queue.add(item.copy(status = Status.QUEUED))
-                        syncQueue()
+                    throwIfCancelled(notifId)
+                    if (wasPaused(item)) {
+                        holdPaused(item)
                         return false
                     }
                     if (isBotCheck(msg)) {
@@ -412,9 +501,9 @@ object SequentialDownloadEngine {
                 throw ce
             } catch (t: Throwable) {
                 val msg = t.message ?: t::class.java.simpleName
-                if (pauseRequested) {
-                    queue.add(item.copy(status = Status.QUEUED))
-                    syncQueue()
+                throwIfCancelled(notifId)
+                if (wasPaused(item)) {
+                    holdPaused(item)
                     return false
                 }
                 if (isBotCheck(msg)) {
@@ -451,6 +540,14 @@ object SequentialDownloadEngine {
                 _activeJob.value = current.copy(status = Status.FAILED, error = msg)
                 return false
             }
+        }
+    }
+
+    /** Al cancelar, yt-dlp muere con error: no es un fallo y no debe avisarse como tal. */
+    private suspend fun throwIfCancelled(notifId: Int) {
+        if (!currentCoroutineContext().isActive) {
+            NotificationUtil.cancelNotification(notifId)
+            throw CancellationException("Descarga cancelada")
         }
     }
 
