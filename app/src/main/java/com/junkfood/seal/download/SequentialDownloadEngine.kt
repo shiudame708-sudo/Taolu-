@@ -74,6 +74,10 @@ object SequentialDownloadEngine {
         val status: Status = Status.QUEUED,
         val progress: Float = 0f,
         val error: String? = null,
+        val totalBytes: Long? = null,
+        val downloadedBytes: Long? = null,
+        val speedBytesPerSec: Long? = null,
+        val etaSeconds: Long? = null,
     )
 
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
@@ -254,6 +258,7 @@ object SequentialDownloadEngine {
         var attempt = 0
         var botCheckAttempt = 0
         var networkAttempt = 0
+        DownloadProgressTracker.resetStats()
         while (true) {
             if (pauseRequested) {
                 queue.add(item.copy(status = Status.QUEUED))
@@ -264,7 +269,14 @@ object SequentialDownloadEngine {
             val outDir = File(item.outputDirPath).apply { mkdirs() }
             val sidecar = File(outDir, ".taolu_${item.id.hashCode()}.url").apply { writeText(item.url) }
 
-            val current = item.copy(status = Status.RUNNING, error = null)
+            val current = item.copy(
+                status = Status.RUNNING,
+                error = null,
+                totalBytes = null,
+                downloadedBytes = null,
+                speedBytesPerSec = null,
+                etaSeconds = null,
+            )
             _activeJob.value = current
 
             NotificationUtil.updateProgress(
@@ -324,8 +336,20 @@ object SequentialDownloadEngine {
             try {
                 val res = YoutubeDL.getInstance().execute(request, item.id) { progress, _, line ->
                     val pct = progress.coerceIn(0f, 100f)
+                    val stats = if (!line.isNullOrBlank()) {
+                        DownloadProgressTracker.onProgressLine(line)
+                        DownloadProgressTracker.parseLine(line)
+                    } else {
+                        null
+                    }
                     _activeJob.value =
-                        _activeJob.value?.takeIf { it.id == item.id }?.copy(progress = pct / 100f)
+                        _activeJob.value?.takeIf { it.id == item.id }?.copy(
+                            progress = pct / 100f,
+                            totalBytes = stats?.totalBytes ?: _activeJob.value?.totalBytes,
+                            downloadedBytes = stats?.downloadedBytes ?: _activeJob.value?.downloadedBytes,
+                            speedBytesPerSec = stats?.speedBytesPerSec ?: _activeJob.value?.speedBytesPerSec,
+                            etaSeconds = stats?.etaSeconds ?: _activeJob.value?.etaSeconds,
+                        )
                     NotificationUtil.updateProgress(
                         context,
                         notifId,
@@ -334,7 +358,6 @@ object SequentialDownloadEngine {
                         pct <= 0f,
                         paused = false,
                     )
-                    if (!line.isNullOrBlank()) DownloadProgressTracker.onProgressLine(line)
                 }
                 if (res.exitCode == 0) {
                     if (sidecar.exists()) sidecar.delete()
@@ -342,6 +365,7 @@ object SequentialDownloadEngine {
                     NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
                     _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
                     downloadsSinceBotCheck.incrementAndGet()
+                    DownloadProgressTracker.clearLastProgressLine()
                     return false
                 } else {
                     val msg = res.out ?: "Exit code ${res.exitCode}"
