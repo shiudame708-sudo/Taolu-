@@ -46,6 +46,9 @@ object NotificationUtil {
     const val SERVICE_NOTIFICATION_ID = 123
     private lateinit var serviceNotification: Notification
 
+    // Último progreso mostrado en la notificación del servicio
+    @Volatile private var lastServiceProgress: Notification? = null
+
     private val commandNotificationBuilder =
         NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_seal)
 
@@ -180,6 +183,11 @@ object NotificationUtil {
     }
 
     fun makeServiceNotification(intent: PendingIntent, text: String? = null): Notification {
+        // El servicio arranca después que la descarga: no debe tapar su título ni su progreso
+        lastServiceProgress?.let {
+            serviceNotification = it
+            return it
+        }
         serviceNotification =
             NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_taolu)
@@ -204,6 +212,7 @@ object NotificationUtil {
     }
 
     fun cancelNotification(notificationId: Int) {
+        if (notificationId == SERVICE_NOTIFICATION_ID) lastServiceProgress = null
         notificationManager.cancel(notificationId)
     }
 
@@ -338,6 +347,7 @@ object NotificationUtil {
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .build()
 
+        if (notificationId == SERVICE_NOTIFICATION_ID) lastServiceProgress = notification
         NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 
