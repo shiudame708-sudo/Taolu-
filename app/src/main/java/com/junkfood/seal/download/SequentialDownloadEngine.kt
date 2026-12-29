@@ -47,6 +47,9 @@ data class VideoQuality(
     val maxHeight: Int,
     val sizeBytes: Long?,
     val formatSelector: String,
+    // false: este celular no tiene cómo reproducirla
+    val playable: Boolean,
+    val videoTitle: String?,
     // Respuesta de YouTube guardada: evita preguntarle otra vez al descargar
     val infoJsonPath: String,
 )
@@ -61,15 +64,8 @@ object SequentialDownloadEngine {
     // de 10 s en cada video. Si no trae la calidad pedida, se repite con los normales.
     internal const val FAST_CLIENT = "youtube:player_client=visionos"
     // Si YouTube rechaza el modo rápido, no se vuelve a intentar durante este tiempo
-    private const val FAST_MODE_COOLDOWN_MS = 2 * 60 * 60 * 1000L
+    private const val FAST_MODE_COOLDOWN_MS = 30 * 60 * 1000L
     @Volatile private var fastModeRejectedAtMs = 0L
-
-    // H.264 llega hasta 1080p; por encima solo hay VP9 o AV1. Se pide también el ancho
-    // para que un video vertical de 1080x1920 no cuente como más de 1080p.
-    private const val MAX_QUALITY_FORMAT =
-        "bestvideo[height>1080][width>1080][vcodec^=vp][dynamic_range=?SDR]+bestaudio[acodec^=mp4a]" +
-            "/bestvideo[height>1080][width>1080][vcodec^=av01][dynamic_range=?SDR]+bestaudio[acodec^=mp4a]" +
-            "/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]"
 
     // Los enlaces de YouTube vencen a las pocas horas
     private const val SAVED_INFO_MAX_AGE_MS = 4 * 60 * 60 * 1000L
@@ -131,9 +127,12 @@ object SequentialDownloadEngine {
         // Paso actual de la preparación y desde cuándo
         val step: String? = null,
         val stepSinceMs: Long = 0L,
-        // Calidad elegida; sin elegir usa la mejor hasta 1080p, o la máxima con maxQuality
+        // Calidad elegida; sin elegir usa la mejor hasta 1080p, o con maxQuality la
+        // más alta que este celular reproduzca
         val quality: VideoQuality? = null,
         val maxQuality: Boolean = false,
+        // Aviso de que la descarga se cortó y siguió sola
+        val notice: String? = null,
     )
 
     private val RATE_LIMIT_RETRY_DELAYS_MS = longArrayOf(60_000L, 180_000L, 600_000L)
@@ -469,7 +468,7 @@ object SequentialDownloadEngine {
         val quality = item.quality
         if (quality == null) {
             val best = if (item.maxQuality) {
-                MAX_QUALITY_FORMAT
+                DeviceVideoSupport.maxQualityFormat
             } else {
                 "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]"
             }
@@ -493,6 +492,7 @@ object SequentialDownloadEngine {
         var lastForbiddenProgress = 0f
         var fastMode = isFastModeAvailable(context)
         var useSavedInfo = true
+        var notice: String? = null
         var lastNotificationAtMs = 0L
         DownloadProgressTracker.resetStats()
         while (true) {
@@ -514,10 +514,11 @@ object SequentialDownloadEngine {
                 etaSeconds = null,
                 step = prep.step,
                 stepSinceMs = prep.sinceMs,
+                notice = notice,
             )
             _activeJob.value = current
 
-            showWaiting(context, item.title, "Preparando…")
+            showWaiting(context, current.title, "Preparando…")
 
             val videoId = extractYouTubeVideoId(item.url)
             val poTokenResult = if (PO_TOKEN_ENABLED && videoId != null) {
@@ -548,6 +549,7 @@ object SequentialDownloadEngine {
                 } else if (fastMode) {
                     addOption("--extractor-args", FAST_CLIENT)
                 }
+                if (!fastMode) PlayerCache.apply(context, this)
                 when (item.mode) {
                     Mode.VIDEO -> {
                         // En modo rápido, sin alternativas: mejor repetir que bajar en mala calidad
@@ -592,19 +594,26 @@ object SequentialDownloadEngine {
                     // Líneas tardías tras pausar o cancelar no deben pisar el estado
                     if (active != null && active.id == item.id && active.status == Status.RUNNING) {
                         val stepChanged = prep.onLine(line.orEmpty(), stats?.speedBytesPerSec != null)
+                        // Tras un corte vuelve a consultar: la velocidad anterior ya no vale
+                        val consulting = stepChanged && prep.step != null
                         val updated = active.copy(
+                            title = if (active.title == item.url) {
+                                titleFromLine(line) ?: active.title
+                            } else {
+                                active.title
+                            },
                             progress = if (pct > 0f) pct / 100f else active.progress,
                             totalBytes = stats?.totalBytes ?: active.totalBytes,
                             downloadedBytes = stats?.downloadedBytes ?: active.downloadedBytes,
-                            speedBytesPerSec = stats?.speedBytesPerSec ?: active.speedBytesPerSec,
-                            etaSeconds = stats?.etaSeconds ?: active.etaSeconds,
+                            speedBytesPerSec = if (consulting) null else stats?.speedBytesPerSec ?: active.speedBytesPerSec,
+                            etaSeconds = if (consulting) null else stats?.etaSeconds ?: active.etaSeconds,
                             step = prep.step,
                             stepSinceMs = prep.sinceMs,
                         )
                         _activeJob.value = updated
                         val newStep = prep.step
                         if (stepChanged && newStep != null) {
-                            showWaiting(context, item.title, "$newStep…")
+                            showWaiting(context, updated.title, "$newStep…")
                         }
                         // Android descarta avisos si llegan demasiado seguidos
                         val now = System.currentTimeMillis()
@@ -613,7 +622,7 @@ object SequentialDownloadEngine {
                             NotificationUtil.updateProgress(
                                 context,
                                 PROGRESS_NOTIFICATION_ID,
-                                item.title,
+                                updated.title,
                                 pct.toInt(),
                                 indeterminate = false,
                                 paused = false,
@@ -625,8 +634,8 @@ object SequentialDownloadEngine {
                 if (res.exitCode == 0) {
                     if (sidecar.exists()) sidecar.delete()
                     scanNewFiles(context, outDir, filesBefore)
-                    NotificationUtil.notifyCompletedSilently(context, notifId, item.title)
-                    _activeJob.value = current.copy(status = Status.COMPLETED, progress = 1f)
+                    NotificationUtil.notifyCompletedSilently(context, notifId, latest(item).title)
+                    _activeJob.value = latest(item).copy(status = Status.COMPLETED, progress = 1f)
                     downloadsSinceBotCheck.incrementAndGet()
                     DownloadProgressTracker.clearLastProgressLine()
                     return false
@@ -644,7 +653,12 @@ object SequentialDownloadEngine {
                 return false
             }
 
-            if (!isNetworkError(failure)) useSavedInfo = false
+            if (!isNetworkError(failure)) {
+                useSavedInfo = false
+                if (!fastMode) PlayerCache.clear(context)
+            }
+            val cutAt = (latest(item).progress * 100).toInt()
+            if (cutAt > 0) notice = "Se cortó en $cutAt% (${shortReason(failure)}) y siguió desde ahí."
             if (fastMode && !isNetworkError(failure)) {
                 fastMode = false
                 noteFastModeFailure(failure)
@@ -697,7 +711,7 @@ object SequentialDownloadEngine {
                     finalError = failure
                 }
             }
-            NotificationUtil.notifyFailedSilently(context, notifId, item.title, finalError)
+            NotificationUtil.notifyFailedSilently(context, notifId, latest(item).title, finalError)
             _activeJob.value = latest(item).copy(status = Status.FAILED, error = finalError)
             return stopQueue
         }
@@ -733,7 +747,8 @@ object SequentialDownloadEngine {
 
         /** Devuelve true si [line] marca un cambio de paso. */
         fun onLine(line: String, downloading: Boolean): Boolean {
-            if (step == null) return false
+            // Ya bajaba: solo importa si yt-dlp vuelve a consultar por su cuenta
+            if (step == null && !line.contains("Extracting URL")) return false
             val next = when {
                 downloading -> null
                 line.contains("as required by the site") -> "Esperando a YouTube"
@@ -746,6 +761,21 @@ object SequentialDownloadEngine {
             sinceMs = System.currentTimeMillis()
             return true
         }
+    }
+
+    /** Al pegar un enlace no se sabe el nombre: sale del archivo, "Título [id].f137.mp4". */
+    private fun titleFromLine(line: String?): String? {
+        val path = line?.substringAfter("[download] Destination: ", "").orEmpty().trim()
+        return File(path).name.substringBeforeLast(" [", "").ifBlank { null }
+    }
+
+    private fun shortReason(failure: String): String = when {
+        isForbidden(failure) -> "error 403 de YouTube"
+        isBotCheck(failure) -> "YouTube pidió verificación"
+        isRateLimited(failure) -> "error 429 de YouTube"
+        isNetworkError(failure) -> "sin conexión"
+        else -> failure.lines().lastOrNull { it.isNotBlank() }.orEmpty()
+            .trim().removePrefix("ERROR: ").take(80)
     }
 
     private enum class RateLimitAction { RETRY, FAIL }
@@ -884,7 +914,7 @@ object SequentialDownloadEngine {
             speedBytesPerSec = null,
             etaSeconds = null,
         )
-        showWaiting(context, item.title, message)
+        showWaiting(context, active.title, message)
     }
 
     private suspend fun pausableDelay(item: JobItem, waitMs: Long) {
