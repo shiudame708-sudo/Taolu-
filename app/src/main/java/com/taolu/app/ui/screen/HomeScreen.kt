@@ -23,8 +23,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
@@ -47,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,8 +72,10 @@ import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
 import com.taolu.app.ui.component.QualityOptions
+import com.taolu.app.ui.component.VideoPreview
 import com.taolu.app.util.SearchHistory
 import com.taolu.app.util.SearchSuggestions
+import com.taolu.app.util.VideoDetails
 import com.taolu.app.util.YoutubeResult
 import com.taolu.app.util.YoutubeSearch
 import java.util.Locale
@@ -302,10 +307,18 @@ fun HomeScreen(
 
     selected?.let { item ->
         var choosingQuality by remember(item.id) { mutableStateOf(false) }
+        val details by produceState<VideoDetails?>(initialValue = null, item.id) {
+            value = YoutubeSearch.details(item.id)
+        }
         ModalBottomSheet(
             onDismissRequest = { selected = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
+            VideoPreview(
+                videoId = item.id,
+                thumbnail = item.thumbnail,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+            )
             if (choosingQuality) {
                 QualityOptions(
                     title = item.title,
@@ -315,7 +328,8 @@ fun HomeScreen(
                 )
             } else {
                 DownloadOptions(
-                    title = item.title,
+                    item = item,
+                    details = details,
                     onMaxQuality = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
                     onSeeQualities = { choosingQuality = true },
                     onAudio = { download(item, SequentialDownloadEngine.Mode.AUDIO_OPUS) },
@@ -448,21 +462,20 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
 
 @Composable
 private fun DownloadOptions(
-    title: String,
+    item: YoutubeResult,
+    details: VideoDetails?,
     onMaxQuality: () -> Unit,
     onSeeQualities: () -> Unit,
     onAudio: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        VideoInfo(item, details)
         Button(
             onClick = onMaxQuality,
             modifier = Modifier.fillMaxWidth(),
@@ -489,6 +502,37 @@ private fun DownloadOptions(
         ) {
             Text("Descargar audio (Opus)")
         }
+    }
+}
+
+/** Nombre, canal y "03:52 · 28 nov 2014 · 1.234 vistas". */
+@Composable
+private fun VideoInfo(item: YoutubeResult, details: VideoDetails?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.uploader != null) {
+            Text(
+                text = item.uploader,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = listOfNotNull(
+                item.durationSeconds?.let { formatDuration(it) },
+                details?.date,
+                details?.views,
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
