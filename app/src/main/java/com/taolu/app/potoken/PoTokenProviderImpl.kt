@@ -25,6 +25,7 @@ data class TaoluPoTokenResult(
 
 object PoTokenProviderImpl {
     private const val TAG = "PoTokenProviderImpl"
+    private const val PO_TOKEN_TIMEOUT_SECONDS = 30L
 
     private val webViewSupported: Boolean by lazy {
         runCatching {
@@ -83,9 +84,11 @@ object PoTokenProviderImpl {
                 }
                 webPoTokenGenerator = PoTokenWebView
                     .newPoTokenGenerator(context)
+                    .timeout(PO_TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .blockingGet()
                 webPoTokenStreamingPot = webPoTokenGenerator!!
                     .generatePoToken(webPoTokenVisitorData!!)
+                    .timeout(PO_TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .blockingGet()
             }
 
@@ -98,7 +101,9 @@ object PoTokenProviderImpl {
         }
 
         val playerPot = try {
-            generator.generatePoToken(videoId).blockingGet()
+            generator.generatePoToken(videoId)
+                .timeout(PO_TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .blockingGet()
         } catch (t: Throwable) {
             if (recreated) throw t
             Log.e(TAG, "Failed to obtain poToken, retrying", t)
