@@ -27,12 +27,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.junkfood.seal.util.DownloadProgressTracker
 
 @Composable
 fun QueueScreen(viewModel: SequentialDownloadViewModel) {
@@ -138,6 +137,14 @@ private fun JobCard(
                     progress = { job.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                val details = detailsLabel(job)
+                if (details.isNotEmpty()) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 job.error?.takeIf { it.isNotBlank() }?.let { err ->
                     Text(
                         text = err,
@@ -166,4 +173,31 @@ private fun statusLabel(
         SequentialDownloadEngine.Status.CANCELLED -> "Cancelada"
     }
     return base
+}
+
+private fun detailsLabel(job: SequentialDownloadEngine.JobItem): String {
+    val parts = mutableListOf<String>()
+
+    val total = job.totalBytes
+    val downloaded = job.downloadedBytes
+    if (total != null && total > 0L) {
+        val dl = downloaded ?: ((total * job.progress).toLong())
+        parts += "${DownloadProgressTracker.formatBytes(dl)} / ${DownloadProgressTracker.formatBytes(total)}"
+    } else if (downloaded != null && downloaded > 0L) {
+        parts += DownloadProgressTracker.formatBytes(downloaded)
+    }
+
+    job.speedBytesPerSec?.takeIf { it > 0L }?.let {
+        parts += DownloadProgressTracker.formatSpeed(it)
+    }
+
+    job.etaSeconds?.takeIf { it >= 0L }?.let {
+        parts += "ETA ${DownloadProgressTracker.formatEta(it)}"
+    }
+
+    if (job.status == SequentialDownloadEngine.Status.PAUSED) {
+        parts += "en pausa"
+    }
+
+    return parts.joinToString(" · ")
 }
