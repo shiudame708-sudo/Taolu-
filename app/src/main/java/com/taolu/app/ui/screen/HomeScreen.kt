@@ -23,33 +23,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,14 +62,13 @@ import coil.compose.AsyncImage
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.download.VideoQuality
-import com.taolu.app.ui.component.QualityOptions
-import com.taolu.app.ui.component.VideoPreview
+import com.taolu.app.ui.component.SheetVideo
+import com.taolu.app.ui.component.VideoSheet
+import com.taolu.app.ui.component.formatDuration
 import com.taolu.app.util.SearchHistory
 import com.taolu.app.util.SearchSuggestions
-import com.taolu.app.util.VideoDetails
 import com.taolu.app.util.YoutubeResult
 import com.taolu.app.util.YoutubeSearch
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -99,7 +89,6 @@ private data class SearchCacheEntry(
 // Caché en memoria, por proceso. No sobrevive a reinicios de la app (es intencional).
 private val searchCache = mutableMapOf<String, SearchCacheEntry>()
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: SequentialDownloadViewModel,
@@ -306,36 +295,18 @@ fun HomeScreen(
     }
 
     selected?.let { item ->
-        var choosingQuality by remember(item.id) { mutableStateOf(false) }
-        val details by produceState<VideoDetails?>(initialValue = null, item.id) {
-            value = YoutubeSearch.details(item.id)
-        }
-        ModalBottomSheet(
-            onDismissRequest = { selected = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            VideoPreview(
-                videoId = item.id,
+        VideoSheet(
+            video = SheetVideo(
+                url = item.url,
+                id = item.id,
+                title = item.title,
+                uploader = item.uploader,
+                durationSeconds = item.durationSeconds,
                 thumbnail = item.thumbnail,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-            )
-            if (choosingQuality) {
-                QualityOptions(
-                    title = item.title,
-                    url = item.url,
-                    onPick = { download(item, SequentialDownloadEngine.Mode.VIDEO, it) },
-                    onMax = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
-                )
-            } else {
-                DownloadOptions(
-                    item = item,
-                    details = details,
-                    onMaxQuality = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
-                    onSeeQualities = { choosingQuality = true },
-                    onAudio = { download(item, SequentialDownloadEngine.Mode.AUDIO_OPUS) },
-                )
-            }
-        }
+            ),
+            onDownload = { mode, quality, _ -> download(item, mode, quality) },
+            onDismiss = { selected = null },
+        )
     }
 }
 
@@ -461,82 +432,6 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DownloadOptions(
-    item: YoutubeResult,
-    details: VideoDetails?,
-    onMaxQuality: () -> Unit,
-    onSeeQualities: () -> Unit,
-    onAudio: () -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        VideoInfo(item, details)
-        Button(
-            onClick = onMaxQuality,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-        ) {
-            Text("Video en máxima calidad")
-        }
-        OutlinedButton(
-            onClick = onSeeQualities,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-        ) {
-            Text("Ver calidades")
-        }
-        Button(
-            onClick = onAudio,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ),
-        ) {
-            Text("Descargar audio (Opus)")
-        }
-    }
-}
-
-/** Nombre, canal y "03:52 · 28 nov 2014 · 1.234 vistas". */
-@Composable
-private fun VideoInfo(item: YoutubeResult, details: VideoDetails?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item.uploader != null) {
-            Text(
-                text = item.uploader,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = listOfNotNull(
-                item.durationSeconds?.let { formatDuration(it) },
-                details?.date,
-                details?.views,
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun LoadMoreRow(failed: Boolean, onRetry: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
         if (failed) {
@@ -572,17 +467,6 @@ private fun CenteredMessage(
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-private fun formatDuration(totalSeconds: Long): String {
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 }
 
