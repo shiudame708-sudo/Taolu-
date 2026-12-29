@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -30,11 +32,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.junkfood.seal.download.VideoQuality
+import com.junkfood.seal.download.VideoQualityFetcher
+import com.junkfood.seal.util.DownloadProgressTracker
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.Serializable
@@ -61,6 +71,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import org.json.JSONObject
@@ -74,7 +85,10 @@ private data class YoutubeResult(
     val thumbnail: String,
     val uploader: String?,
     val durationSeconds: Long?,
-) : Serializable
+) : Serializable {
+    val url: String
+        get() = "https://www.youtube.com/watch?v=$id"
+}
 
 private data class SearchCacheEntry(
     val results: ArrayList<YoutubeResult>,
@@ -141,12 +155,19 @@ fun HomeScreen(
         }
     }
 
-    fun download(item: YoutubeResult, mode: SequentialDownloadEngine.Mode) {
+    fun download(
+        item: YoutubeResult,
+        mode: SequentialDownloadEngine.Mode,
+        quality: VideoQuality? = null,
+    ) {
         viewModel.enqueue(
             context,
-            "https://www.youtube.com/watch?v=${item.id}",
+            item.url,
             mode,
             title = item.title,
+            quality = quality,
+            // Sin una calidad elegida, baja la más alta que tenga
+            maxQuality = quality == null,
         )
         selected = null
         Toast.makeText(context, "Agregado a la cola", Toast.LENGTH_SHORT).show()
@@ -194,12 +215,26 @@ fun HomeScreen(
     }
 
     selected?.let { item ->
-        ModalBottomSheet(onDismissRequest = { selected = null }) {
-            DownloadOptions(
-                title = item.title,
-                onVideo = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
-                onAudio = { download(item, SequentialDownloadEngine.Mode.AUDIO_OPUS) },
-            )
+        var choosingQuality by remember(item.id) { mutableStateOf(false) }
+        ModalBottomSheet(
+            onDismissRequest = { selected = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            if (choosingQuality) {
+                QualityOptions(
+                    title = item.title,
+                    url = item.url,
+                    onPick = { download(item, SequentialDownloadEngine.Mode.VIDEO, it) },
+                    onMax = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
+                )
+            } else {
+                DownloadOptions(
+                    title = item.title,
+                    onMaxQuality = { download(item, SequentialDownloadEngine.Mode.VIDEO) },
+                    onSeeQualities = { choosingQuality = true },
+                    onAudio = { download(item, SequentialDownloadEngine.Mode.AUDIO_OPUS) },
+                )
+            }
         }
     }
 }
@@ -254,7 +289,12 @@ private fun ResultRow(item: YoutubeResult, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DownloadOptions(title: String, onVideo: () -> Unit, onAudio: () -> Unit) {
+private fun DownloadOptions(
+    title: String,
+    onMaxQuality: () -> Unit,
+    onSeeQualities: () -> Unit,
+    onAudio: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -266,11 +306,18 @@ private fun DownloadOptions(title: String, onVideo: () -> Unit, onAudio: () -> U
             overflow = TextOverflow.Ellipsis,
         )
         Button(
-            onClick = onVideo,
+            onClick = onMaxQuality,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
         ) {
-            Text("Descargar video")
+            Text("Video en máxima calidad")
+        }
+        OutlinedButton(
+            onClick = onSeeQualities,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Text("Ver calidades")
         }
         Button(
             onClick = onAudio,
@@ -283,6 +330,111 @@ private fun DownloadOptions(title: String, onVideo: () -> Unit, onAudio: () -> U
                 ),
         ) {
             Text("Descargar audio (Opus)")
+        }
+    }
+}
+
+/** Calidades reales del video. La consulta se cancela sola si se cierra la ventana. */
+@Composable
+private fun QualityOptions(
+    title: String,
+    url: String,
+    onPick: (VideoQuality) -> Unit,
+    onMax: () -> Unit,
+) {
+    val context = LocalContext.current
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    var qualities by remember(url) { mutableStateOf<List<VideoQuality>?>(null) }
+    var error by remember(url) { mutableStateOf<String?>(null) }
+    var seconds by remember(url) { mutableIntStateOf(0) }
+
+    LaunchedEffect(url, attempt) {
+        error = null
+        seconds = 0
+        val counter = launch {
+            while (true) {
+                delay(1_000L)
+                seconds++
+            }
+        }
+        try {
+            qualities = VideoQualityFetcher.fetch(context.applicationContext, url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.toQualityMessage()
+        } finally {
+            counter.cancel()
+        }
+    }
+
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val currentQualities = qualities
+        val currentError = error
+        when {
+            currentQualities != null ->
+                currentQualities.forEach { quality ->
+                    QualityRow(quality = quality, onClick = { onPick(quality) })
+                }
+            currentError != null -> {
+                Text(
+                    text = currentError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Reintentar")
+                }
+                TextButton(onClick = onMax) { Text("Agregar en máxima calidad") }
+            }
+            else -> {
+                Spacer(Modifier.height(8.dp))
+                CircularProgressIndicator()
+                Text(
+                    text = "Buscando calidades… $seconds s",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = onMax) { Text("No esperar: bajar en máxima calidad") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityRow(quality: VideoQuality, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fps = quality.fps?.takeIf { it > 30 }?.let { " · $it fps" }.orEmpty()
+            Text(text = quality.label + fps, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = quality.sizeBytes?.let { DownloadProgressTracker.formatBytes(it) }.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -374,6 +526,19 @@ private fun formatDuration(totalSeconds: Long): String {
 private fun Exception.toUserMessage(): String {
     val detail = message?.lines()?.lastOrNull { it.isNotBlank() }?.trim()
     return if (detail == null) "No se pudo buscar" else "No se pudo buscar.\n$detail"
+}
+
+private fun Exception.toQualityMessage(): String {
+    val text = message.orEmpty()
+    return when {
+        SequentialDownloadEngine.isBotCheck(text) || SequentialDownloadEngine.isRateLimited(text) ->
+            "YouTube está frenando las consultas. Espera un rato, o agrégalo a la cola y Taolu reintenta sola."
+        SequentialDownloadEngine.isNetworkError(text) -> "Sin conexión. Revisa tu red."
+        else -> {
+            val detail = text.lines().lastOrNull { it.isNotBlank() }?.trim()
+            if (detail == null) "No se pudieron ver las calidades" else "No se pudieron ver las calidades.\n$detail"
+        }
+    }
 }
 
 private fun isRateLimitMessage(message: String): Boolean {
