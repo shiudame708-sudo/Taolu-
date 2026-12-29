@@ -77,6 +77,27 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # Sin la clave fija, Android no deja instalar una version encima de otra
+      - name: Prepare signing key
+        env:
+          TAOLU_KEYSTORE: ${{ secrets.TAOLU_KEYSTORE }}
+          TAOLU_KEYSTORE_PASSWORD: ${{ secrets.TAOLU_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$TAOLU_KEYSTORE" ] || [ -z "$TAOLU_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Faltan los secretos TAOLU_KEYSTORE o TAOLU_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          # Por si al pegarlos se colo un espacio o un salto de linea
+          PASSWORD=$(echo "$TAOLU_KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          echo "$TAOLU_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/taolu.p12"
+          keytool -list -keystore "$RUNNER_TEMP/taolu.p12" -storepass "$PASSWORD" -alias taolu
+          {
+            echo "storeFile=$RUNNER_TEMP/taolu.p12"
+            echo "storePassword=$PASSWORD"
+            echo "keyAlias=taolu"
+            echo "keyPassword=$PASSWORD"
+          } > keystore.properties
+
       - name: Build Generic Release APK
         run: ./gradlew assembleGenericRelease --stacktrace
 
