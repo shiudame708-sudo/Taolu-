@@ -22,8 +22,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.junkfood.seal.download.SequentialDownloadEngine
 import com.junkfood.seal.download.SequentialDownloadViewModel
 import com.junkfood.seal.util.DownloadProgressTracker
+import kotlinx.coroutines.delay
 
 @Composable
 fun QueueScreen(viewModel: SequentialDownloadViewModel) {
@@ -127,7 +132,8 @@ private fun JobCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = statusLabel(job, isActive),
+                text = job.step?.takeIf { isActive && isPreparing(job) }?.let { stepLabel(it, job.stepSinceMs) }
+                    ?: statusLabel(job, isActive),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -141,6 +147,14 @@ private fun JobCard(
                 if (details.isNotEmpty()) {
                     Text(
                         text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Temporal: para saber en qué se va el tiempo de preparación
+                job.prepLog?.let { log ->
+                    Text(
+                        text = log,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -159,6 +173,22 @@ private fun JobCard(
     }
 }
 
+private fun isPreparing(job: SequentialDownloadEngine.JobItem): Boolean =
+    job.status == SequentialDownloadEngine.Status.RUNNING && job.speedBytesPerSec == null
+
+/** "Consultando YouTube… 12 s", contando segundo a segundo. */
+@Composable
+private fun stepLabel(step: String, sinceMs: Long): String {
+    var now by remember(sinceMs) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sinceMs) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    return "$step… ${((now - sinceMs) / 1_000L).coerceAtLeast(0L)} s"
+}
+
 private fun statusLabel(
     job: SequentialDownloadEngine.JobItem,
     isActive: Boolean,
@@ -168,6 +198,7 @@ private fun statusLabel(
         SequentialDownloadEngine.Status.RUNNING ->
             when {
                 !isActive -> "Descargando"
+                job.error != null -> "Esperando para reintentar"
                 // Sin velocidad todavía: yt-dlp está pidiendo los datos del video
                 job.speedBytesPerSec == null -> "Preparando…"
                 else -> "Descargando ${(job.progress * 100).toInt().coerceIn(0, 100)}%"
