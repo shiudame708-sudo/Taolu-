@@ -13,6 +13,7 @@ object StorageManager {
     private const val PREFS_NAME = "taolu_storage_prefs"
     private const val KEY_CUSTOM_AUDIO = "custom_audio_dir"
     private const val KEY_CUSTOM_VIDEO = "custom_video_dir"
+    private const val KEY_ASK_BEFORE_DELETE = "ask_before_delete"
 
     val defaultRootDir: File
         get() = File(Environment.getExternalStorageDirectory(), "Taolu")
@@ -48,6 +49,14 @@ object StorageManager {
             if (path.isNullOrBlank()) remove(KEY_CUSTOM_VIDEO) else putString(KEY_CUSTOM_VIDEO, path)
         }.apply()
         ensureDirectories(context)
+    }
+
+    /** Si la canequita de la biblioteca pide confirmar. Al borrar varios siempre se pregunta. */
+    fun asksBeforeDelete(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_ASK_BEFORE_DELETE, true)
+
+    fun setAsksBeforeDelete(context: Context, ask: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_ASK_BEFORE_DELETE, ask).apply()
     }
 
     fun ensureDirectories(context: Context): Boolean {
