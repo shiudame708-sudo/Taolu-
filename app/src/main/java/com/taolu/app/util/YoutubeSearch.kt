@@ -30,12 +30,15 @@ data class YoutubeResult(
         get() = "https://www.youtube.com/watch?v=$id"
 }
 
+/** Una tanda de resultados. [nextPage] es la clave para pedir la siguiente, o null si no hay más. */
+class YoutubePage(val results: ArrayList<YoutubeResult>, val nextPage: String?)
+
 /**
  * Busca videos preguntándole directo a YouTube, sin arrancar yt-dlp. Es la misma consulta que
  * hace yt-dlp por dentro; si YouTube la cambia o la rechaza, se busca con yt-dlp.
  */
 object YoutubeSearch {
-    private const val MAX_RESULTS = 15
+    private const val YT_DLP_RESULTS = 15
 
     private const val ENDPOINT = "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
     private const val CLIENT_VERSION = "2.20260708.00.00"
@@ -48,22 +51,27 @@ object YoutubeSearch {
         OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build()
     }
 
-    suspend fun search(query: String): ArrayList<YoutubeResult> {
-        val direct = runInterruptible(Dispatchers.IO) { searchDirect(query) }
-        return direct.ifEmpty { runInterruptible(Dispatchers.IO) { searchWithYtDlp(query) } }
+    suspend fun search(query: String): YoutubePage {
+        val direct = runInterruptible(Dispatchers.IO) {
+            ask(JSONObject().put("query", query).put("params", ONLY_VIDEOS))
+        }
+        // Sin resultados o con error: yt-dlp lo confirma
+        if (direct != null && direct.results.isNotEmpty()) return direct
+        return YoutubePage(runInterruptible(Dispatchers.IO) { searchWithYtDlp(query) }, null)
     }
 
-    /** Vacío si algo falla: no se distingue de "sin resultados", y yt-dlp lo confirma. */
-    private fun searchDirect(query: String): ArrayList<YoutubeResult> {
+    /** La tanda siguiente a una búsqueda, o null si no se pudo traer. */
+    suspend fun more(nextPage: String): YoutubePage? = runInterruptible(Dispatchers.IO) {
+        ask(JSONObject().put("continuation", nextPage))
+    }
+
+    private fun ask(body: JSONObject): YoutubePage? {
         val clientInfo = JSONObject()
             .put("clientName", "WEB")
             .put("clientVersion", CLIENT_VERSION)
             // Como yt-dlp: en otro idioma YouTube puede traducir los títulos
             .put("hl", "en")
-        val body = JSONObject()
-            .put("context", JSONObject().put("client", clientInfo))
-            .put("query", query)
-            .put("params", ONLY_VIDEOS)
+        body.put("context", JSONObject().put("client", clientInfo))
         val request = Request.Builder()
             .url(ENDPOINT)
             .header("User-Agent", USER_AGENT)
@@ -74,31 +82,41 @@ object YoutubeSearch {
             .build()
         return try {
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) parseDirect(response.body.string()) else ArrayList()
+                if (response.isSuccessful) parsePage(response.body.string()) else null
             }
         } catch (e: IOException) {
-            ArrayList()
+            null
         } catch (e: JSONException) {
-            ArrayList()
+            null
         }
     }
 
-    internal fun parseDirect(json: String): ArrayList<YoutubeResult> {
-        val sections = JSONObject(json)
-            .optJSONObject("contents")
+    internal fun parsePage(json: String): YoutubePage {
+        val root = JSONObject(json)
+        val firstPage = root.optJSONObject("contents")
             ?.optJSONObject("twoColumnSearchResultsRenderer")
             ?.optJSONObject("primaryContents")
             ?.optJSONObject("sectionListRenderer")
             ?.optJSONArray("contents")
-        return sections.objects()
+        val sections = firstPage.objects() + root.optJSONArray("onResponseReceivedCommands").objects()
+            .flatMap {
+                it.optJSONObject("appendContinuationItemsAction")?.optJSONArray("continuationItems").objects()
+            }
+        val results = sections
             .flatMap { it.optJSONObject("itemSectionRenderer")?.optJSONArray("contents").objects() }
             .mapNotNull { item ->
                 item.optJSONObject("videoRenderer")?.let(::fromVideoRenderer)
                     ?: item.optJSONObject("lockupViewModel")?.let(::fromLockup)
             }
             .distinctBy { it.id }
-            .take(MAX_RESULTS)
             .toCollection(ArrayList())
+        val nextPage = sections.firstNotNullOfOrNull { section ->
+            section.optJSONObject("continuationItemRenderer")
+                ?.optJSONObject("continuationEndpoint")
+                ?.optJSONObject("continuationCommand")
+                ?.text("token")
+        }
+        return YoutubePage(results, nextPage)
     }
 
     private fun fromVideoRenderer(video: JSONObject): YoutubeResult? {
@@ -140,7 +158,7 @@ object YoutubeSearch {
 
     private fun searchWithYtDlp(query: String): ArrayList<YoutubeResult> {
         val request =
-            YoutubeDLRequest("ytsearch$MAX_RESULTS:$query")
+            YoutubeDLRequest("ytsearch$YT_DLP_RESULTS:$query")
                 .addOption("--flat-playlist")
                 .addOption("--dump-single-json")
                 .addOption("--no-warnings")
