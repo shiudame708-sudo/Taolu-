@@ -9,7 +9,6 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
 import com.taolu.app.cookies.CookieManager
 import com.taolu.app.cookies.CookiesScreen
+import com.taolu.app.ui.component.LanguageList
 import com.taolu.app.ui.component.TaoluButton
 import com.taolu.app.ui.component.TaoluCard
 import com.taolu.app.ui.component.TaoluDialog
@@ -52,11 +51,10 @@ import com.taolu.app.util.AppLanguages
 import com.taolu.app.util.StorageManager
 import com.taolu.app.util.text
 import java.io.File
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenGuide: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -142,6 +140,37 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.metallic(ColorPart.TITLES),
                 color = TaoluColors.of(ColorPart.TITLES),
             )
+
+            // Instrucciones
+            TaoluCard(onClick = onOpenGuide) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_guide),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.taolu_guide_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(onClick = onOpenGuide, shape = MaterialTheme.shapes.large) {
+                        Text(
+                            text = stringResource(R.string.taolu_guide_open),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
 
             // Idioma
             TaoluCard {
@@ -393,31 +422,16 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LanguageDialog(onDismiss: () -> Unit) {
-    val chosen = AppLanguages.chosen()
-
-    fun choose(locale: Locale?) {
-        onDismiss()
-        AppLanguages.choose(locale)
-    }
-
     TaoluDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.taolu_language)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                LanguageRow(
-                    name = stringResource(R.string.taolu_language_system),
-                    selected = chosen == null,
-                    onClick = { choose(null) },
-                )
-                AppLanguages.all.forEach { language ->
-                    LanguageRow(
-                        name = language.name,
-                        selected = chosen?.language == language.locale.language,
-                        onClick = { choose(language.locale) },
-                    )
-                }
-            }
+            LanguageList(
+                onChoose = { locale ->
+                    onDismiss()
+                    AppLanguages.choose(locale)
+                },
+            )
         },
         confirmButton = {
             OutlinedButton(onClick = onDismiss, shape = MaterialTheme.shapes.medium) {
@@ -425,19 +439,6 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
             }
         },
     )
-}
-
-@Composable
-private fun LanguageRow(name: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(name)
-    }
 }
 
 private fun uriToPath(treeUri: Uri): String? {

@@ -12,18 +12,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.SettingsProvider
-import com.junkfood.seal.ui.page.AppEntry
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
-import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.matchUrlFromSharedText
 import com.junkfood.seal.util.setLanguage
 import com.taolu.app.ui.TaoluNavGraph
 import com.taolu.app.ui.component.PermissionGate
+import com.taolu.app.ui.screen.WelcomeScreen
 import com.taolu.app.ui.theme.TaoluTheme
+import com.taolu.app.util.Welcome
+import com.taolu.app.util.WelcomeStep
 import kotlinx.coroutines.runBlocking
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.KoinContext
@@ -46,12 +52,33 @@ class MainActivity : AppCompatActivity() {
                 val windowSizeClass = calculateWindowSizeClass(this)
                 SettingsProvider(windowWidthSizeClass = windowSizeClass.widthSizeClass) {
                     TaoluTheme(darkTheme = LocalDarkTheme.current.isDarkTheme()) {
-                        PermissionGate(onPermissionsReady = {})
-                        TaoluNavGraph()
+                        TaoluContent()
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun TaoluContent() {
+        var step by remember { mutableStateOf(Welcome.step(this)) }
+        var hasPermissions by remember { mutableStateOf(false) }
+
+        fun goTo(next: WelcomeStep) {
+            Welcome.save(this, next)
+            step = next
+        }
+
+        // Primero el idioma, para que lo demás ya se lea en el que se eligió
+        if (step == WelcomeStep.LANGUAGE) {
+            WelcomeScreen(onContinue = { goTo(WelcomeStep.GUIDE_QUESTION) })
+            return
+        }
+        PermissionGate(onPermissionsReady = { hasPermissions = true })
+        TaoluNavGraph(
+            asksForGuide = hasPermissions && step == WelcomeStep.GUIDE_QUESTION,
+            onGuideAnswered = { goTo(WelcomeStep.DONE) },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

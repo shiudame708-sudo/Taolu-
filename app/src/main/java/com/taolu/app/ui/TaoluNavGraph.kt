@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,6 +45,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.junkfood.seal.R
 import com.junkfood.seal.download.SequentialDownloadViewModel
+import com.taolu.app.ui.component.TaoluButton
+import com.taolu.app.ui.component.TaoluDialog
+import com.taolu.app.ui.screen.GuideScreen
 import com.taolu.app.ui.screen.HomeScreen
 import com.taolu.app.ui.screen.LibraryScreen
 import com.taolu.app.ui.screen.QueueScreen
@@ -65,6 +70,7 @@ sealed class TaoluRoute(
     data object Library : TaoluRoute("library", Icons.Rounded.VideoLibrary, R.string.nav_library)
     data object Settings : TaoluRoute("settings", Icons.Rounded.Settings, R.string.nav_settings)
     data object Queue : TaoluRoute("queue", Icons.Rounded.SwapVert, R.string.action_queue)
+    data object Guide : TaoluRoute("guide", Icons.AutoMirrored.Rounded.HelpOutline, R.string.taolu_guide)
 }
 
 private val bottomNavItems = listOf(
@@ -78,12 +84,40 @@ private val QueueShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaoluNavGraph() {
+fun TaoluNavGraph(asksForGuide: Boolean = false, onGuideAnswered: () -> Unit = {}) {
     val navController = rememberNavController()
     val downloadViewModel: SequentialDownloadViewModel = viewModel()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: TaoluRoute.Home.route
     val isQueueScreen = currentRoute == TaoluRoute.Queue.route
+
+    fun openGuide() {
+        navController.navigate(TaoluRoute.Guide.route) { launchSingleTop = true }
+    }
+
+    if (asksForGuide) {
+        TaoluDialog(
+            onDismissRequest = onGuideAnswered,
+            title = { Text(stringResource(R.string.taolu_guide_question)) },
+            text = { Text(stringResource(R.string.taolu_guide_question_text)) },
+            confirmButton = {
+                TaoluButton(
+                    onClick = {
+                        onGuideAnswered()
+                        openGuide()
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text(stringResource(R.string.taolu_guide_see))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = onGuideAnswered, shape = MaterialTheme.shapes.medium) {
+                    Text(stringResource(R.string.taolu_not_now))
+                }
+            },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -200,7 +234,12 @@ fun TaoluNavGraph() {
                 SearchScreen(viewModel = downloadViewModel)
             }
             composable(TaoluRoute.Library.route) { LibraryScreen() }
-            composable(TaoluRoute.Settings.route) { SettingsScreen() }
+            composable(TaoluRoute.Settings.route) {
+                SettingsScreen(onOpenGuide = { openGuide() })
+            }
+            composable(TaoluRoute.Guide.route) {
+                GuideScreen(onDone = { navController.popBackStack() })
+            }
             composable(TaoluRoute.Queue.route) {
                 QueueScreen(viewModel = downloadViewModel)
             }
