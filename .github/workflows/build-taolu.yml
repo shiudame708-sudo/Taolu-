@@ -90,9 +90,9 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p salida
           if [ "$TAOLU_OFFICIAL" = "true" ]; then
-            cp "$APK" "salida/Taolu-$VERSION.apk"
+            cp "$APK" salida/Taolu-Alpha-ZS.apk
           else
-            cp "$APK" salida/Taolu-prueba.apk
+            cp "$APK" salida/Taolu-Alpha-ZS-prueba.apk
           fi
 
       - name: Upload APK artifact
@@ -119,5 +119,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.apk.outputs.version }}
         run: |
-          gh release create "v$VERSION" "salida/Taolu-$VERSION.apk" \
+          gh release create "v$VERSION" "salida/Taolu-Alpha-ZS.apk#Taolu Alpha ZS" \
             --title "Taolu $VERSION" --notes-file NOVEDADES.md --latest --target "$GITHUB_SHA"
