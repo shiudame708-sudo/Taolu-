@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +27,10 @@ import com.junkfood.seal.util.matchUrlFromSharedText
 import com.junkfood.seal.util.setLanguage
 import com.taolu.app.ui.TaoluNavGraph
 import com.taolu.app.ui.component.PermissionGate
+import com.taolu.app.ui.component.UpdateDialog
 import com.taolu.app.ui.screen.WelcomeScreen
 import com.taolu.app.ui.theme.TaoluTheme
+import com.taolu.app.util.AppUpdater
 import com.taolu.app.util.Welcome
 import com.taolu.app.util.WelcomeStep
 import kotlinx.coroutines.runBlocking
@@ -79,6 +82,11 @@ class MainActivity : AppCompatActivity() {
             asksForGuide = hasPermissions && step == WelcomeStep.GUIDE_QUESTION,
             onGuideAnswered = { goTo(WelcomeStep.DONE) },
         )
+        // Después de la bienvenida, para no juntar dos avisos
+        if (step == WelcomeStep.DONE && hasPermissions) {
+            LaunchedEffect(Unit) { AppUpdater.checkOnOpen(this@MainActivity) }
+        }
+        UpdateDialog()
     }
 
     override fun onNewIntent(intent: Intent) {

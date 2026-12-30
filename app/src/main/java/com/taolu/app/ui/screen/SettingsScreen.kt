@@ -48,6 +48,7 @@ import com.taolu.app.ui.theme.ColorThemes
 import com.taolu.app.ui.theme.TaoluColors
 import com.taolu.app.ui.theme.metallic
 import com.taolu.app.util.AppLanguages
+import com.taolu.app.util.AppUpdater
 import com.taolu.app.util.StorageManager
 import com.taolu.app.util.text
 import java.io.File
@@ -64,6 +65,7 @@ fun SettingsScreen(onOpenGuide: () -> Unit, modifier: Modifier = Modifier) {
     var cookiesTick by remember { mutableStateOf(0) }
     var dirTick by remember { mutableStateOf(0) }
     var choosingLanguage by remember { mutableStateOf(false) }
+    var checksOnOpen by remember { mutableStateOf(AppUpdater.checksOnOpen(context)) }
     var asksBeforeDelete by remember { mutableStateOf(StorageManager.asksBeforeDelete(context)) }
 
     fun showMessage(msg: String) {
@@ -414,6 +416,48 @@ fun SettingsScreen(onOpenGuide: () -> Unit, modifier: Modifier = Modifier) {
                             StorageManager.setAsksBeforeDelete(context, ask)
                         },
                     )
+                }
+            }
+
+            // Versión
+            TaoluCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.taolu_version, AppUpdater.installedVersion(context)),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_update_on_open),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Switch(
+                            checked = checksOnOpen,
+                            onCheckedChange = { checks ->
+                                checksOnOpen = checks
+                                AppUpdater.setChecksOnOpen(context, checks)
+                            },
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { AppUpdater.checkNow(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.taolu_update_check),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }

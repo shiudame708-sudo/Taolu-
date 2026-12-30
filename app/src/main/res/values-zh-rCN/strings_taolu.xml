@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube 中断了下载 (403)。重试次数已用完 (%1$d)。请等待几小时后重新下载：会从中断处继续。</string>
     <string name="taolu_fail_bot">YouTube 要求验证（机器人检查）。重试次数已用完 (%1$d)。请等待几分钟后重试。</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">版本 %1$s</string>
+    <string name="taolu_update">更新</string>
+    <string name="taolu_update_on_open">打开 Taolu 时提醒有新版本</string>
+    <string name="taolu_update_check">检查更新</string>
+    <string name="taolu_update_checking">正在检查…</string>
+    <string name="taolu_update_none">已是最新版本。</string>
+    <string name="taolu_update_check_failed">无法检查。请检查网络连接后重试。</string>
+    <string name="taolu_update_available">Taolu %1$s 已发布</string>
+    <string name="taolu_update_keeps_data">将直接覆盖安装：文件、颜色和设置都会保留。</string>
+    <string name="taolu_update_cuts_downloads">有下载正在进行：安装会中断它们，建议等待完成。</string>
+    <string name="taolu_update_action">更新</string>
+    <string name="taolu_update_download_failed">无法下载更新。</string>
+    <string name="taolu_update_ready">已下载完成。如果 Android 询问，请允许 Taolu 安装应用，然后返回此处。</string>
+    <string name="taolu_update_install">安装</string>
+    <string name="taolu_time_limit">下载已暂停</string>
+    <string name="taolu_time_limit_text">Android 每天只允许后台运行几个小时。打开 Taolu，在队列中点按“继续”即可继续。</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Taolu 使用说明</string>
     <string name="taolu_guide_hint">按主题介绍各项功能</string>

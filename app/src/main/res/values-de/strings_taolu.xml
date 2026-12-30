@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube hat den Download abgebrochen (403). Versuche aufgebraucht (%1$d). Warte ein paar Stunden und lade es erneut herunter: Es geht dort weiter, wo es aufgehört hat.</string>
     <string name="taolu_fail_bot">YouTube verlangte eine Bestätigung (Bot-Check). Versuche aufgebraucht (%1$d). Warte ein paar Minuten und versuche es erneut.</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">Version %1$s</string>
+    <string name="taolu_update">Updates</string>
+    <string name="taolu_update_on_open">Beim Öffnen von Taolu über neue Versionen informieren</string>
+    <string name="taolu_update_check">Nach Updates suchen</string>
+    <string name="taolu_update_checking">Suche läuft…</string>
+    <string name="taolu_update_none">Du hast bereits die neueste Version.</string>
+    <string name="taolu_update_check_failed">Prüfung nicht möglich. Kontrolliere deine Verbindung und versuche es erneut.</string>
+    <string name="taolu_update_available">Taolu %1$s ist da</string>
+    <string name="taolu_update_keeps_data">Sie wird über diese installiert: Dateien, Farben und Einstellungen bleiben.</string>
+    <string name="taolu_update_cuts_downloads">Es laufen Downloads: Die Installation bricht sie ab. Warte besser, bis sie fertig sind.</string>
+    <string name="taolu_update_action">Aktualisieren</string>
+    <string name="taolu_update_download_failed">Das Update konnte nicht heruntergeladen werden.</string>
+    <string name="taolu_update_ready">Es ist heruntergeladen. Falls Android fragt, erlaube Taolu das Installieren von Apps und komm hierher zurück.</string>
+    <string name="taolu_update_install">Installieren</string>
+    <string name="taolu_time_limit">Downloads pausiert</string>
+    <string name="taolu_time_limit_text">Android erlaubt nur einige Stunden am Tag im Hintergrund. Öffne Taolu und tippe in der Warteschlange auf „Fortsetzen“, um fortzufahren.</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">So funktioniert Taolu</string>
     <string name="taolu_guide_hint">Was jede Funktion macht, nach Themen</string>

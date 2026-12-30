@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube a coupé le téléchargement (403). Essais épuisés (%1$d). Attendez quelques heures et relancez-le : il reprendra là où il s’est arrêté.</string>
     <string name="taolu_fail_bot">YouTube a demandé une vérification (bot check). Essais épuisés (%1$d). Attendez quelques minutes et réessayez.</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">Version %1$s</string>
+    <string name="taolu_update">Mises à jour</string>
+    <string name="taolu_update_on_open">M’avertir des nouvelles versions à l’ouverture de Taolu</string>
+    <string name="taolu_update_check">Rechercher une mise à jour</string>
+    <string name="taolu_update_checking">Recherche en cours…</string>
+    <string name="taolu_update_none">Vous avez déjà la dernière version.</string>
+    <string name="taolu_update_check_failed">Vérification impossible. Vérifiez votre connexion et réessayez.</string>
+    <string name="taolu_update_available">Taolu %1$s est disponible</string>
+    <string name="taolu_update_keeps_data">Elle s’installe par-dessus celle-ci : vos fichiers, couleurs et réglages restent.</string>
+    <string name="taolu_update_cuts_downloads">Des téléchargements sont en cours : l’installation les interrompra. Mieux vaut attendre la fin.</string>
+    <string name="taolu_update_action">Mettre à jour</string>
+    <string name="taolu_update_download_failed">La mise à jour n’a pas pu être téléchargée.</string>
+    <string name="taolu_update_ready">Elle est téléchargée. Si Android le demande, autorisez Taolu à installer des applis, puis revenez ici.</string>
+    <string name="taolu_update_install">Installer</string>
+    <string name="taolu_time_limit">Téléchargements en pause</string>
+    <string name="taolu_time_limit_text">Android n’autorise que quelques heures par jour en arrière-plan. Ouvrez Taolu et touchez « Reprendre » dans la file pour continuer.</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Comment utiliser Taolu</string>
     <string name="taolu_guide_hint">À quoi sert chaque fonction, par thème</string>

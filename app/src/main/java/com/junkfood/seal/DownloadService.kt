@@ -55,6 +55,16 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Android 15 y posteriores solo dejan descargar en segundo plano unas 6 horas al día. Si no
+     * se detiene al recibir este aviso, cierran la app. La cuenta vuelve a cero al abrirla.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        SequentialDownloadEngine.pauseQueue(this)
+        NotificationUtil.notifyTimeLimit(this)
+        stopSelf()
+    }
+
     override fun onBind(intent: Intent): IBinder {
         startForegroundCompat()
         return DownloadServiceBinder()

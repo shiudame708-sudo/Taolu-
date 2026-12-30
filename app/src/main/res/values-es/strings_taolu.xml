@@ -201,6 +201,24 @@
     <string name="taolu_fail_403">YouTube cortó la descarga (403). Reintentos agotados (%1$d). Espera unas horas y vuelve a descargarlo: seguirá desde donde iba.</string>
     <string name="taolu_fail_bot">YouTube pidió verificación (bot check). Reintentos agotados (%1$d). Espera unos minutos y reintenta.</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">Versión %1$s</string>
+    <string name="taolu_update">Actualizaciones</string>
+    <string name="taolu_update_on_open">Avisarme de versiones nuevas al abrir Taolu</string>
+    <string name="taolu_update_check">Buscar actualización</string>
+    <string name="taolu_update_checking">Buscando…</string>
+    <string name="taolu_update_none">Ya tienes la última versión.</string>
+    <string name="taolu_update_check_failed">No se pudo buscar. Revisa tu conexión y reintenta.</string>
+    <string name="taolu_update_available">Ya salió Taolu %1$s</string>
+    <string name="taolu_update_keeps_data">Se instala encima de esta: tus archivos, colores y ajustes se quedan.</string>
+    <string name="taolu_update_cuts_downloads">Hay descargas en curso: al instalar se cortan. Mejor espera a que terminen.</string>
+    <string name="taolu_update_action">Actualizar</string>
+    <string name="taolu_update_download_failed">No se pudo bajar la actualización.</string>
+    <string name="taolu_update_ready">Ya se descargó. Si Android te lo pide, permite que Taolu instale apps y vuelve aquí.</string>
+    <string name="taolu_update_install">Instalar</string>
+    <string name="taolu_time_limit">Descargas en pausa</string>
+    <string name="taolu_time_limit_text">Android solo permite unas horas al día en segundo plano. Abre Taolu y toca “Reanudar” en la cola para seguir.</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Cómo usar Taolu</string>
     <string name="taolu_guide_hint">Para qué sirve cada cosa, por temas</string>

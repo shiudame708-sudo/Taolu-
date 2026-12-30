@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube ने डाउनलोड काट दिया (403)। सारी कोशिशें खत्म (%1$d)। कुछ घंटे बाद फिर डाउनलोड करें: यह वहीं से आगे बढ़ेगा।</string>
     <string name="taolu_fail_bot">YouTube ने पुष्टि माँगी (बॉट जाँच)। सारी कोशिशें खत्म (%1$d)। कुछ मिनट बाद फिर कोशिश करें।</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">वर्शन %1$s</string>
+    <string name="taolu_update">अपडेट</string>
+    <string name="taolu_update_on_open">Taolu खोलने पर नए वर्शन की सूचना दें</string>
+    <string name="taolu_update_check">अपडेट देखें</string>
+    <string name="taolu_update_checking">देखा जा रहा है…</string>
+    <string name="taolu_update_none">आपके पास पहले से नया वर्शन है।</string>
+    <string name="taolu_update_check_failed">जाँच नहीं हो सकी। कनेक्शन देखें और फिर कोशिश करें।</string>
+    <string name="taolu_update_available">Taolu %1$s आ गया</string>
+    <string name="taolu_update_keeps_data">यह इसी के ऊपर इंस्टॉल होता है: आपकी फ़ाइलें, रंग और सेटिंग बनी रहती हैं।</string>
+    <string name="taolu_update_cuts_downloads">डाउनलोड चल रहे हैं: इंस्टॉल करने पर वे रुक जाएँगे। उनके पूरे होने का इंतज़ार करना बेहतर है।</string>
+    <string name="taolu_update_action">अपडेट करें</string>
+    <string name="taolu_update_download_failed">अपडेट डाउनलोड नहीं हो सका।</string>
+    <string name="taolu_update_ready">डाउनलोड हो गया। अगर Android पूछे, तो Taolu को ऐप इंस्टॉल करने की अनुमति दें और यहाँ लौटें।</string>
+    <string name="taolu_update_install">इंस्टॉल करें</string>
+    <string name="taolu_time_limit">डाउनलोड रुके हुए हैं</string>
+    <string name="taolu_time_limit_text">Android बैकग्राउंड में दिन के कुछ ही घंटे देता है। जारी रखने के लिए Taolu खोलें और कतार में “जारी रखें” पर टैप करें।</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Taolu कैसे इस्तेमाल करें</string>
     <string name="taolu_guide_hint">हर चीज़ किस काम की है, विषय के हिसाब से</string>

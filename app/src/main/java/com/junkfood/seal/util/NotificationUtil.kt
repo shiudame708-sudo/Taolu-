@@ -45,6 +45,7 @@ object NotificationUtil {
     private const val NOTIFICATION_GROUP_ID = "seal.download.notification"
     private const val DEFAULT_NOTIFICATION_ID = 100
     const val SERVICE_NOTIFICATION_ID = 123
+    private const val TIME_LIMIT_NOTIFICATION_ID = 124
     private lateinit var serviceNotification: Notification
 
     // Último progreso mostrado en la notificación del servicio
@@ -403,6 +404,25 @@ object NotificationUtil {
                 .build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+
+    /** Android detuvo la cola por llevar demasiadas horas en segundo plano. */
+    fun notifyTimeLimit(context: Context) {
+        if (!canPostNotifications(context)) return
+        val text = context.text(R.string.taolu_time_limit_text)
+        val notification =
+            NotificationCompat.Builder(context, SILENT_STATUS_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_taolu)
+                .setContentTitle(context.text(R.string.taolu_time_limit))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(createMainActivityPendingIntent(context))
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build()
+        NotificationManagerCompat.from(context).notify(TIME_LIMIT_NOTIFICATION_ID, notification)
     }
 
     private fun createMainActivityPendingIntent(context: Context): PendingIntent {

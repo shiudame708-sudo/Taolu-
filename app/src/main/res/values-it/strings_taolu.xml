@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube ha interrotto il download (403). Tentativi esauriti (%1$d). Attendi qualche ora e scaricalo di nuovo: riprenderà da dove era arrivato.</string>
     <string name="taolu_fail_bot">YouTube ha chiesto una verifica (bot check). Tentativi esauriti (%1$d). Attendi qualche minuto e riprova.</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">Versione %1$s</string>
+    <string name="taolu_update">Aggiornamenti</string>
+    <string name="taolu_update_on_open">Avvisami delle nuove versioni quando apro Taolu</string>
+    <string name="taolu_update_check">Cerca aggiornamenti</string>
+    <string name="taolu_update_checking">Ricerca in corso…</string>
+    <string name="taolu_update_none">Hai già l’ultima versione.</string>
+    <string name="taolu_update_check_failed">Impossibile verificare. Controlla la connessione e riprova.</string>
+    <string name="taolu_update_available">È uscito Taolu %1$s</string>
+    <string name="taolu_update_keeps_data">Si installa sopra questa: file, colori e impostazioni restano.</string>
+    <string name="taolu_update_cuts_downloads">Ci sono download in corso: l’installazione li interromperà. Meglio aspettare che finiscano.</string>
+    <string name="taolu_update_action">Aggiorna</string>
+    <string name="taolu_update_download_failed">Impossibile scaricare l’aggiornamento.</string>
+    <string name="taolu_update_ready">È stato scaricato. Se Android lo chiede, consenti a Taolu di installare app e torna qui.</string>
+    <string name="taolu_update_install">Installa</string>
+    <string name="taolu_time_limit">Download in pausa</string>
+    <string name="taolu_time_limit_text">Android consente solo alcune ore al giorno in background. Apri Taolu e tocca “Riprendi” nella coda per continuare.</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Come usare Taolu</string>
     <string name="taolu_guide_hint">A cosa serve ogni funzione, per argomento</string>

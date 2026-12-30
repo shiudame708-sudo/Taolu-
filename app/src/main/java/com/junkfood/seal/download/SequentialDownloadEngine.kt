@@ -200,6 +200,16 @@ object SequentialDownloadEngine {
         )
     }
 
+    /** Deja la cola en pausa haya o no una descarga en marcha, sin perder nada. */
+    fun pauseQueue(context: Context) {
+        if (_activeJob.value?.status == Status.RUNNING) {
+            pauseActive(context)
+        } else if (running.get()) {
+            // Entre una descarga y otra: el worker lo ve al terminar la espera
+            pauseRequested = true
+        }
+    }
+
     fun resumeQueue(context: Context, serviceClass: Class<*>? = null) {
         releasePaused()
         serviceClass?.let {

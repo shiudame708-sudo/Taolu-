@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube にダウンロードを中断されました (403)。再試行の上限に達しました (%1$d)。数時間後にもう一度ダウンロードすると、続きから再開します。</string>
     <string name="taolu_fail_bot">YouTube が確認を求めています (ボット チェック)。再試行の上限に達しました (%1$d)。数分待ってからもう一度お試しください。</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">バージョン %1$s</string>
+    <string name="taolu_update">アップデート</string>
+    <string name="taolu_update_on_open">Taolu を開いたときに新しいバージョンを知らせる</string>
+    <string name="taolu_update_check">アップデートを確認</string>
+    <string name="taolu_update_checking">確認中…</string>
+    <string name="taolu_update_none">最新バージョンです。</string>
+    <string name="taolu_update_check_failed">確認できませんでした。接続を確かめてもう一度お試しください。</string>
+    <string name="taolu_update_available">Taolu %1$s が公開されました</string>
+    <string name="taolu_update_keeps_data">今のアプリに上書きされます。ファイル、色、設定はそのまま残ります。</string>
+    <string name="taolu_update_cuts_downloads">ダウンロード中です。インストールすると中断されるため、終わるまで待つことをおすすめします。</string>
+    <string name="taolu_update_action">アップデート</string>
+    <string name="taolu_update_download_failed">アップデートをダウンロードできませんでした。</string>
+    <string name="taolu_update_ready">ダウンロードが完了しました。Android に求められたら、Taolu にアプリのインストールを許可して戻ってください。</string>
+    <string name="taolu_update_install">インストール</string>
+    <string name="taolu_time_limit">ダウンロードを一時停止しました</string>
+    <string name="taolu_time_limit_text">Android では、バックグラウンドで動作できるのは 1 日数時間までです。Taolu を開き、キューの「再開」をタップすると続けられます。</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Taolu の使い方</string>
     <string name="taolu_guide_hint">機能ごとの説明</string>

@@ -27,8 +27,16 @@ val abiFilterList = (properties["ABI_FILTERS"] as String).split(';')
 
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 
-val baseVersionName = currentVersion.name
-val currentVersionCode = currentVersion.code.toInt()
+// Los pone GitHub Actions. El numero de compilacion siempre sube, tambien entre las de prueba,
+// y Android lo exige para instalar una version encima de otra.
+val buildNumber = providers.environmentVariable("TAOLU_BUILD").orNull?.toInt() ?: 0
+val isOfficial = providers.environmentVariable("TAOLU_OFFICIAL").orNull == "true"
+
+val baseVersionName =
+    if (isOfficial) currentVersion.name else "${currentVersion.name}-prueba.$buildNumber"
+
+// Por encima de las que se instalaron antes de la 1.0.0
+val firstVersionCode = 200_100_000
 
 android {
     compileSdk = 36
@@ -52,8 +60,7 @@ android {
         applicationId = "com.taolu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 200_000_150
-        check(versionCode == currentVersionCode)
+        versionCode = firstVersionCode + buildNumber * 10
 
         versionName = baseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

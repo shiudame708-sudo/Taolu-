@@ -207,6 +207,24 @@
     <string name="taolu_fail_403">YouTube에서 다운로드를 끊었습니다(403). 재시도 횟수를 모두 사용했습니다(%1$d). 몇 시간 뒤 다시 받으면 이어서 진행됩니다.</string>
     <string name="taolu_fail_bot">YouTube에서 확인을 요청했습니다(봇 확인). 재시도 횟수를 모두 사용했습니다(%1$d). 몇 분 뒤 다시 시도하세요.</string>
 
+    <!-- Actualizaciones -->
+    <string name="taolu_version">버전 %1$s</string>
+    <string name="taolu_update">업데이트</string>
+    <string name="taolu_update_on_open">Taolu를 열 때 새 버전 알림</string>
+    <string name="taolu_update_check">업데이트 확인</string>
+    <string name="taolu_update_checking">확인 중…</string>
+    <string name="taolu_update_none">이미 최신 버전입니다.</string>
+    <string name="taolu_update_check_failed">확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="taolu_update_available">Taolu %1$s 출시</string>
+    <string name="taolu_update_keeps_data">지금 앱 위에 설치되며 파일, 색상, 설정은 그대로 유지됩니다.</string>
+    <string name="taolu_update_cuts_downloads">진행 중인 다운로드가 있습니다. 설치하면 중단되니 끝날 때까지 기다리는 것이 좋습니다.</string>
+    <string name="taolu_update_action">업데이트</string>
+    <string name="taolu_update_download_failed">업데이트를 받지 못했습니다.</string>
+    <string name="taolu_update_ready">다운로드가 끝났습니다. Android에서 요청하면 Taolu의 앱 설치를 허용하고 여기로 돌아오세요.</string>
+    <string name="taolu_update_install">설치</string>
+    <string name="taolu_time_limit">다운로드 일시중지됨</string>
+    <string name="taolu_time_limit_text">Android는 백그라운드 실행을 하루 몇 시간만 허용합니다. Taolu를 열고 대기열에서 “이어받기”를 누르면 계속됩니다.</string>
+
     <!-- Instrucciones -->
     <string name="taolu_guide">Taolu 사용법</string>
     <string name="taolu_guide_hint">기능별 설명</string>
